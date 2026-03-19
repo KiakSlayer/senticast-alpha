@@ -1,0 +1,12 @@
+yfinance
+pandas
+numpy
+statsmodels
+transformers
+torch
+spacy
+requests
+matplotlib
+seaborn
+jupyter
+python-dotenv
