@@ -1,0 +1,21 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.env
+.env
+
+# Data
+data/news/raw_articles.csv
+data/prices/
+data/sentiment/
+
+# Outputs
+outputs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+Thumbs.db
