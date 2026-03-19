@@ -6,7 +6,9 @@
       "Bash(cd:*)",
       "Bash(python _fix_step2.py)",
       "Bash(rm _fix_step2.py)",
-      "Bash(rm -f _step2_src.py)"
+      "Bash(rm -f _step2_src.py)",
+      "Bash(.venv/Scripts/python _test_step2.py)",
+      "Bash(.venv/Scripts/pip install:*)"
     ]
   },
   "enabledPlugins": {

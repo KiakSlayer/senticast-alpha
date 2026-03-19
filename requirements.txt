@@ -10,3 +10,5 @@ matplotlib
 seaborn
 jupyter
 python-dotenv
+pyarrow
+fastparquet
