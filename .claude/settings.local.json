@@ -8,7 +8,18 @@
       "Bash(rm _fix_step2.py)",
       "Bash(rm -f _step2_src.py)",
       "Bash(.venv/Scripts/python _test_step2.py)",
-      "Bash(.venv/Scripts/pip install:*)"
+      "Bash(.venv/Scripts/pip install:*)",
+      "Bash(xargs grep:*)",
+      "Bash(grep -r jupyter C:/Users/TUWADON/.claude/ --include=*.json --include=*.md -l)",
+      "Bash(python -c \"import jupyter_mcp_server; print\\(''installed''\\)\")",
+      "Bash(.venv/Scripts/python -c \"import jupyter_mcp_server; print\\(''installed in venv''\\)\")",
+      "Bash(pip show:*)",
+      "Bash(pip search:*)",
+      "Bash(python -m pip install jupyter-mcp-server --dry-run)",
+      "Bash(pip install:*)",
+      "Bash(python -m jupyter_mcp_server --help)",
+      "mcp__jupyter__use_notebook",
+      "Bash(python:*)"
     ]
   },
   "enabledPlugins": {
