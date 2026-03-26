@@ -4,9 +4,9 @@ numpy
 statsmodels
 transformers
 torch
-spacy
 requests
 matplotlib
 seaborn
+scipy
 jupyter
 python-dotenv
