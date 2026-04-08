@@ -22,9 +22,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
 
-    class Config:
-        env_file = "../.env"
-        case_sensitive = False
+    model_config = {"env_file": "../.env", "case_sensitive": False}
 
 
 @lru_cache

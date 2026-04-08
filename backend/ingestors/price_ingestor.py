@@ -18,7 +18,7 @@ Response shape:
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 import httpx
@@ -88,7 +88,7 @@ async def fetch_ohlcv(
 
     bars = response_data.get("results", [])
     for bar in bars:
-        ts = datetime.utcfromtimestamp(bar["t"] / 1000.0)  # epoch_ms → UTC datetime
+        ts = datetime.fromtimestamp(bar["t"] / 1000.0, tz=timezone.utc).replace(tzinfo=None)  # epoch_ms → naive UTC datetime
         await write_ohlcv(
             timestamp=ts,
             asset_symbol=ticker,
