@@ -72,12 +72,8 @@ async def test_fetch_ohlcv_rate_limit_retry():
         mock_client_class.return_value.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client_class.return_value.__aexit__ = AsyncMock(return_value=False)
 
-        from ingestors import price_ingestor
-        # Reload to get fresh state
-        import importlib
-        importlib.reload(price_ingestor)
-
-        count = await price_ingestor.fetch_ohlcv("GM", "1h", date(2024, 1, 1), date(2024, 1, 31))
+        from ingestors.price_ingestor import fetch_ohlcv
+        count = await fetch_ohlcv("GM", "1h", date(2024, 1, 1), date(2024, 1, 31))
 
     assert count == 3
     assert call_count["n"] == 2  # 1 retry + 1 success
