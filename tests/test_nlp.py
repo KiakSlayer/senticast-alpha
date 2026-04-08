@@ -141,14 +141,15 @@ class TestScoreText:
 
     def test_score_text_returns_result_above_threshold(self):
         """High-confidence mock output → SentimentResult with valid ranges."""
-        mock_model = make_mock_model([0.80, 0.10, 0.10])  # positive dominates
+        # Logits [3.0, 0.0, 0.0] → softmax ~[0.909, 0.045, 0.045] — well above 0.55 threshold
+        mock_model = make_mock_model([3.0, 0.0, 0.0])  # positive dominates after softmax
         mock_tok = make_mock_tokenizer()
 
         with patch(
-            "transformers.AutoModelForSequenceClassification.from_pretrained",
+            "nlp.finbert.AutoModelForSequenceClassification.from_pretrained",
             return_value=mock_model,
         ), patch(
-            "transformers.AutoTokenizer.from_pretrained",
+            "nlp.finbert.AutoTokenizer.from_pretrained",
             return_value=mock_tok,
         ):
             from nlp.finbert import score_text, SentimentResult
@@ -161,20 +162,20 @@ class TestScoreText:
         assert 0.0 <= result.confidence <= 1.0
         assert result.label in {"positive", "negative", "neutral"}
         assert result.label == "positive"
-        # score = P(pos) - P(neg) = 0.80 - 0.10 = 0.70 (approx after softmax)
+        # score = P(pos) - P(neg) ≈ 0.909 - 0.045 = 0.864 after softmax of [3.0, 0.0, 0.0]
         assert result.score > 0
 
     def test_score_text_discards_low_confidence(self):
         """All probabilities below 0.55 → score_text returns None."""
-        # Uniform-ish distribution: max prob ~0.38 after softmax from equal logits
+        # Logits [0.34, 0.33, 0.33] → softmax ~[0.336, 0.332, 0.332] — all below 0.55 threshold
         mock_model = make_mock_model([0.34, 0.33, 0.33])
         mock_tok = make_mock_tokenizer()
 
         with patch(
-            "transformers.AutoModelForSequenceClassification.from_pretrained",
+            "nlp.finbert.AutoModelForSequenceClassification.from_pretrained",
             return_value=mock_model,
         ), patch(
-            "transformers.AutoTokenizer.from_pretrained",
+            "nlp.finbert.AutoTokenizer.from_pretrained",
             return_value=mock_tok,
         ):
             from nlp.finbert import score_text
@@ -185,14 +186,15 @@ class TestScoreText:
 
     def test_score_text_negative_label(self):
         """Negative-dominant probabilities → label is 'negative', score < 0."""
-        mock_model = make_mock_model([0.05, 0.90, 0.05])  # negative dominates
+        # Logits [0.0, 3.0, 0.0] → softmax ~[0.045, 0.909, 0.045] — negative dominates
+        mock_model = make_mock_model([0.0, 3.0, 0.0])  # negative dominates after softmax
         mock_tok = make_mock_tokenizer()
 
         with patch(
-            "transformers.AutoModelForSequenceClassification.from_pretrained",
+            "nlp.finbert.AutoModelForSequenceClassification.from_pretrained",
             return_value=mock_model,
         ), patch(
-            "transformers.AutoTokenizer.from_pretrained",
+            "nlp.finbert.AutoTokenizer.from_pretrained",
             return_value=mock_tok,
         ):
             from nlp.finbert import score_text
@@ -213,9 +215,9 @@ class TestScoreBatch:
         # Mix: first item high-confidence, second low-confidence
         call_count = 0
         probs_sequence = [
-            [0.80, 0.10, 0.10],  # → SentimentResult
-            [0.34, 0.33, 0.33],  # → None
-            [0.05, 0.90, 0.05],  # → SentimentResult
+            [3.0, 0.0, 0.0],    # → SentimentResult (softmax max ~0.91)
+            [0.34, 0.33, 0.33], # → None (softmax max ~0.34)
+            [0.0, 3.0, 0.0],    # → SentimentResult (softmax max ~0.91)
         ]
 
         def mock_from_pretrained_side_effect(*args, **kwargs):
@@ -231,14 +233,15 @@ class TestScoreBatch:
             "CEO faces legal trouble amid losses.",
         ]
 
-        mock_model = make_mock_model([0.80, 0.10, 0.10])
+        # Logits [3.0, 0.0, 0.0] → softmax max ~0.909, well above 0.55 threshold
+        mock_model = make_mock_model([3.0, 0.0, 0.0])
         mock_tok = make_mock_tokenizer()
 
         with patch(
-            "transformers.AutoModelForSequenceClassification.from_pretrained",
+            "nlp.finbert.AutoModelForSequenceClassification.from_pretrained",
             return_value=mock_model,
         ), patch(
-            "transformers.AutoTokenizer.from_pretrained",
+            "nlp.finbert.AutoTokenizer.from_pretrained",
             return_value=mock_tok,
         ):
             from nlp.finbert import score_batch
