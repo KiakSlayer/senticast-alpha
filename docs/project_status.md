@@ -1,39 +1,351 @@
-# Project Status
-
-**Phase:** 0 — Proof of Concept
-**Sprint target:** 3 days to Granger Gate (G1)
-**Last updated:** 2026-04-08
-
----
-
-## Notebook Step Status
-
-| Step | Title | Status | Owner | Blocker |
-|------|-------|--------|-------|---------|
-| 1 | Environment Verification | COMPLETE    | — | — |
-| 2 | Price Data Pull | COMPLETE    | — | — |
-| 3 | News Data Pull | COMPLETE    | — | — |
-| 4 | CEO-Targeted Sentiment Extraction | COMPLETE    | — | — |
-| 5 | S_surprise Baseline | COMPLETE    | — | — |
-| 6 | Cross-Correlation Analysis | COMPLETE    | — | — |
-| 7 | Granger Causality Test | COMPLETE    | — | — |
+# Senticast — Project Specification
+**Version:** 2.0
+**Status:** Phase 0 COMPLETE · G1 PASSED · Phase 1 ACTIVE
+**Classification:** Consumer SaaS Product + Signal Research Framework
+**Replaces:** Senticast Alpha Project Specification v1.0
 
 ---
 
-## G1 Graduation Gate
+## 1. What Changed
 
-| Deliverable | Pass Criterion | Status |
-|-------------|----------------|--------|
-| Granger causality | p < 0.05 at 15m, 1h, 4h on ≥ 2 tickers | PASS        |
-| Alpha Window | Peak lag documented | COMPLETE    |
-| FinBERT-TRC | Scores for ≥ 3 months of data | COMPLETE    |
-| S_surprise | 30-day baseline for ≥ 1 CEO | COMPLETE    |
-| Notebook | Runs end-to-end, no errors | COMPLETE    |
-| Outputs committed | `cross_correlation.png` + CSVs | COMPLETE    |
-| PASS verdict | Printed in Summary cell | PASS        |
+Phase 0 (Granger PoC) is complete. G1 is passed. The project has merged with
+Senticast — a freemium consumer sentiment intelligence platform.
+
+The Alpha signal engine becomes the scoring engine powering the platform.
+The Streamlit MVP roadmap is dropped. Everything below reflects the merged
+platform strategy.
+
+**G1 Results (archived):**
+- Granger causality confirmed: p < 0.05 at 1h and 4h lags on GM and F
+- Alpha Window: 1h lag (peak cross-correlation)
+- FinBERT-TRC running on >= 3 months of historical data for Mary Barra / GM
+- S_surprise 30-day baseline computed for GM
+- Notebook runs end-to-end, PASS verdict printed in Summary cell
+- All Phase 0 outputs committed to repo
 
 ---
 
-## Notes
+## 2. What Senticast Is
 
-_Update this file at the end of each session. Record the step completed, any blockers encountered, and the next action._
+A freemium sentiment intelligence platform for retail investors and crypto
+traders. It aggregates signals from social media (X, Reddit), news feeds,
+and financial data into a public web dashboard and monetised developer API.
+
+### Core Product
+
+**Free tier (web dashboard):**
+- Current sentiment score per asset
+- Sentiment trend chart over time
+- Social volume / mention spike visualization
+- Basic shock indicator (when |Z| > 1.5)
+- Related assets panel (amplifiers, safe haven pairs, sector peers)
+
+**Paid tier:**
+- API access for developers
+- Historical sentiment data
+- Real-time webhook alerts
+- Raw data export (CSV / JSON)
+
+**Target users:** retail investors, crypto traders, quantitative developers.
+
+### The Signal Engine (from Alpha)
+
+The platform's scores are produced by the Alpha signal math — not a simple
+sentiment average. Every score on the dashboard is:
+
+1. Extracted by an NLP model targeted at the specific asset entity
+2. Weighted by source engagement
+3. Expressed as a Z-score against a 30-day rolling baseline (S_surprise)
+4. Subject to a shock gate at |Z| > 1.5
+5. Decayed over time via W_t to reflect signal freshness
+
+This is the scientific differentiator vs. competitors. The Granger validation
+from Phase 0 is the proof that these signals carry predictive information.
+
+---
+
+## 3. Asset Universe
+
+### Coverage at Phase 1 (launch)
+
+| Category | Assets |
+|----------|--------|
+| Crypto | BTC, ETH, SOL |
+| Precious metals | Gold (XAU/USD), Silver (XAG/USD) |
+| US equities | GM, F, STLA (from Phase 0) + top 20 by market cap |
+| Macro | VIX, SPY, Copper, DXY |
+
+### Expansion at Phase 2+
+
+Broader equity universe, additional altcoins, platinum, palladium, crude oil.
+
+---
+
+## 4. Asset Relationship Map
+
+Every asset has defined relationships shown in the Related Assets panel.
+Three relationship types are supported at launch:
+
+**⚡ Amplifier** — correlated but higher beta. Anchor moves first, amplifier
+follows with larger magnitude. Examples: Gold → Silver (1.5–2.5× beta),
+BTC → ETH, BTC → SOL.
+
+**🛡️ Safe Haven Pair** — divergence signal. When one rises in fear, watch
+the other's reaction. The ratio between them is the macro signal. Examples:
+Gold ↔ Bitcoin (BTC/Gold ratio = risk appetite), Gold ↔ SPY.
+
+**🏭 Sector Peer** — same industry, sentiment contagion. Leader moves, peers
+follow with lag. Examples: GM → Ford, GM → STLA, Tesla → Rivian.
+
+**📊 Macro Indicator** — contextual signal, not directional. Examples:
+Gold/Silver ratio (fear barometer), Gold/Copper ratio (recession barometer),
+VIX (regime gate).
+
+---
+
+## 5. Phase Roadmap
+
+### Phase 1 — Scoring Engine as Service (ACTIVE, Weeks 5–8)
+
+**Objective:** Refactor Phase 0 notebook logic into production Python modules.
+Stand up the NLP pipeline as a FastAPI service. Replace deprecated PoC vendors.
+Validate FinBERT quality. Get scores flowing into TimescaleDB and Redis.
+
+**In scope:**
+- Refactor S_surprise, W_t, shock_detector from notebook cells into modules
+- Replace yfinance with Polygon.io
+- Replace GDELT with Benzinga webhooks
+- Build FinBERT-TRC pipeline as a Celery worker
+- Stand up TimescaleDB + MongoDB in Docker Compose
+- Build FastAPI with `/v1/assets/{symbol}/sentiment` endpoint
+- Build `GET /v1/assets/{symbol}/related` endpoint (static graph lookup)
+- Label 200+ articles for FinBERT validation test set
+
+**Not in scope at Phase 1:**
+- X / Reddit ingestion (Phase 2)
+- RoBERTa-fin (Phase 2)
+- Kafka (Phase 2)
+- VIX regime gate (Phase 2)
+- Next.js frontend (Phase 3)
+- Stripe billing (Phase 3)
+- Prometheus / Grafana (Phase 4)
+
+**Exit gate:**
+
+| Deliverable | Pass Criterion |
+|-------------|----------------|
+| FinBERT F1 | ≥ 0.80 on labeled test set |
+| Benzinga live | Real-time headlines ingesting without gaps |
+| Polygon.io live | 1h / 4h bars streaming for all target assets |
+| Docker Compose | Full stack starts with single command |
+| TimescaleDB | Scores writing with timestamps |
+| FastAPI | `/v1/assets/{symbol}/sentiment` returning live scores |
+| No yfinance | Zero references in production code |
+| No GDELT | Zero references in production code |
+
+---
+
+### Phase 2 — Ingestion + Scoring at Scale (Weeks 9–12)
+
+**Objective:** Add social media ingestion. Add RoBERTa-fin for social text.
+Expand asset coverage. Add Kafka. Add VIX regime gate. Validate shock
+detection against known historical events.
+
+**In scope:**
+- X Filtered Stream ingestor (cashtag + asset name filters)
+- Reddit PRAW ingestor (r/wallstreetbets, r/CryptoCurrency, r/Bitcoin)
+- RoBERTa-fin model for social text scoring
+- Kafka pipeline replacing direct function calls
+- VIX regime gate (Risk-On / Risk-Off threshold switching)
+- Full asset coverage: BTC, ETH, SOL, Gold, Silver, Copper, broader equities
+- Asset Relationship Graph propagation (amplifier + sector peer signals)
+- Shock detection backtest vs. SVB March 2023, BTC flash crashes
+
+**Exit gate:**
+
+| Deliverable | Pass Criterion |
+|-------------|----------------|
+| Social ingestors | X and Reddit streaming without gaps |
+| RoBERTa-fin | F1 ≥ 0.80 on social sentiment test set |
+| Kafka pipeline | All events flowing end-to-end |
+| Asset coverage | Scores for BTC, ETH, Gold, Silver + original equities |
+| Shock backtest | Correct detection on ≥ 3 known historical events |
+| VIX regime gate | Threshold switching operational |
+
+---
+
+### Phase 3 — Platform Frontend (Weeks 13–18)
+
+**Objective:** Build the consumer-facing Next.js dashboard. Asset detail page.
+Related Assets panel. WebSocket live updates. Auth. Stripe billing.
+
+**Key pages:**
+- Homepage with trending assets bar (ISR, 30s)
+- Asset detail page (SSR + WebSocket hydration)
+- Dashboard for logged-in users (CSR)
+- API developer portal + documentation (SSG)
+
+**Key components:**
+- SentimentGauge — semicircular animated gauge, score [−1, +1]
+- ShockBanner — appears when |Z| > 1.5, shows Z-score + age
+- SignalDecayBar — visual W_t decay countdown
+- SocialVolumeChart — hourly bars split by Reddit / X / News
+- RelatedAssetsPanel — grouped by type with strength ratings
+- MacroRatioWidget — Gold/Silver, Gold/Copper, BTC/Gold ratios
+
+**Exit gate:**
+
+| Deliverable | Pass Criterion |
+|-------------|----------------|
+| Dashboard live | Asset detail page with real scores |
+| WebSocket stable | 100 concurrent users without drops |
+| Auth working | Free vs paid tier correctly gated |
+| Stripe billing | Subscriptions processing |
+| API p99 | < 200ms for paid tier |
+| First paying customer | ≥ 1 API subscription active |
+
+---
+
+### Phase 4 — Scale + Observability (Weeks 19–24)
+
+**Objective:** Add Prometheus + Grafana. Migrate to ECS/EKS. Add Redis Cluster.
+API developer portal. On-call rotation. SLA commitments to paid users.
+
+**Exit gate:**
+
+| Deliverable | Pass Criterion |
+|-------------|----------------|
+| Prometheus + Grafana | All service dashboards live |
+| Sentry | Error tracking active, PagerDuty integrated |
+| ECS migration | All services running on managed compute |
+| Redis Cluster | Sharded at > 10GB memory |
+| On-call rotation | Established, runbook written |
+| SLA commitments | Can be made to Enterprise tier |
+
+---
+
+## 6. Technology Stack — Full Picture
+
+### What Stays from Phase 0
+
+| Component | Role | Status |
+|-----------|------|--------|
+| FinBERT-TRC (`ProsusAI/finbert`) | News sentiment | Carried forward |
+| spaCy NER | Entity extraction | Carried forward |
+| S_surprise Z-score formula | Core signal | Carried forward |
+| W_t decay formula | Signal freshness | Carried forward |
+| Shock gate (|Z| > 1.5) | Shock detection | Carried forward |
+| senticast_poc.ipynb | Archived proof | Read-only, do not modify |
+
+### What Is Deprecated at G1
+
+| Deprecated | Replacement |
+|------------|-------------|
+| yfinance | Polygon.io |
+| GDELT free tier | Benzinga webhooks |
+| Jupyter notebook | FastAPI service |
+| CSV / Parquet flat files | TimescaleDB + MongoDB |
+| Python venv only | Docker Compose |
+| Streamlit | Next.js |
+
+### Full Stack (All Phases)
+
+| Layer | Technology | Phase Introduced |
+|-------|------------|-----------------|
+| API server | FastAPI | Phase 1 |
+| Frontend | Next.js 14 (App Router) | Phase 3 |
+| NLP — news | FinBERT-TRC | Phase 0 → Phase 1 |
+| NLP — social | RoBERTa-fin | Phase 2 |
+| NLP fallback | VADER | Phase 1 |
+| Entity filter | spaCy NER | Phase 0 → Phase 1 |
+| Price data | Polygon.io | Phase 1 |
+| News feed | Benzinga | Phase 1 |
+| Social — X | X Filtered Stream API | Phase 2 |
+| Social — Reddit | PRAW streaming | Phase 2 |
+| Primary store | TimescaleDB | Phase 1 |
+| News store | MongoDB | Phase 1 |
+| Cache | Redis | Phase 1 |
+| Task queue | Celery + Redis | Phase 1 |
+| Event streaming | Kafka | Phase 2 |
+| Orchestration | Docker Compose → ECS/EKS | Phase 1 → Phase 4 |
+| Observability | Prometheus + Grafana + Sentry | Phase 4 |
+| Billing | Stripe | Phase 3 |
+| Auth | NextAuth / Clerk | Phase 3 |
+| CDN | Cloudflare | Phase 3 |
+
+---
+
+## 7. What NOT to Build
+
+### Never (not in scope for this product)
+
+| Do NOT build | Why |
+|---|---|
+| Broker API integration | Platform surfaces signals, does not execute trades |
+| Live capital deployment | Out of scope — this is a signal product, not a fund |
+| Proprietary trading execution logic | Alpha trading features are archived in PoC only |
+
+### Not yet (phase-gated)
+
+| Do NOT build at Phase 1 | Available at |
+|---|---|
+| X / Reddit ingestion | Phase 2 |
+| RoBERTa-fin model | Phase 2 |
+| Kafka | Phase 2 |
+| VIX regime gate | Phase 2 |
+| Next.js frontend | Phase 3 |
+| Stripe billing | Phase 3 |
+| Auth layer | Phase 3 |
+| Prometheus / Grafana | Phase 4 |
+| Redis Cluster | Phase 4 (scale gate: > 10GB) |
+| ECS / EKS | Phase 4 |
+
+---
+
+## 8. Critical Rules for Claude Code
+
+These rules must be followed in every session without exception.
+
+1. **Confirm the active phase before generating any code.**
+2. **Read `docs/architecture.md` before proposing structural changes.**
+3. **FinBERT sentiment must be extracted relative to the asset or CEO entity
+   name — never the ticker symbol broadly.** Flag this in every code file
+   that touches model output.
+4. **yfinance is deprecated.** Flag any reference as a bug.
+5. **GDELT is deprecated.** Flag any reference as a bug.
+6. **All features must carry a timestamp.** Never drop timestamp fields.
+7. **The score record must be written before it is served to any consumer.**
+   source_url is mandatory on all news-derived scores.
+8. **pandas is batch-layer only.** Not in per-signal computation paths.
+9. **Do not suggest Phase 2+ work until Phase 1 exit gate is confirmed.**
+10. **The platform does not execute trades.** Reject any suggestion of
+    broker API integration or execution logic.
+
+---
+
+## 9. Repository Etiquette
+
+### Branch Strategy
+
+```
+main          ──► stable, production-ready code only
+dev           ──► active development
+feature/*     ──► one branch per feature or service
+```
+
+### Commit Hygiene
+
+- Never commit `.env` — only `.env.example`
+- Never commit model weights — load from HuggingFace at runtime
+- Tag every Phase gate passing: `git tag g1-passed`, `git tag phase1-complete`
+
+### Testing
+
+- Phase 1: `tests/test_features.py` — covers S_surprise, W_t, shock_detector
+- Phase 1: `tests/test_nlp.py` — covers FinBERT pipeline and entity filtering
+- Phase 2+: integration tests covering Kafka end-to-end flow
+- All tests must pass before merging to `main`
+
+---
+
+*End of Senticast Project Specification v2.0*
