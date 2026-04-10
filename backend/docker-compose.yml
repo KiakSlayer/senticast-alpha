@@ -1,5 +1,3 @@
-version: "3.9"
-
 # Senticast Phase 1 — full local stack
 # Run from the backend/ directory: docker-compose up --build
 #
@@ -67,10 +65,11 @@ services:
     volumes:
       - mongodb_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "--quiet"]
+      interval: 15s
+      timeout: 15s
       retries: 5
+      start_period: 30s
 
   # ── Redis 7 ──────────────────────────────────────────────────────────────
   redis:
