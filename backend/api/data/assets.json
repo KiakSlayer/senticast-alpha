@@ -1,0 +1,17 @@
+{
+  "_comment": "Phase 1 supported asset universe. Sourced from project_spec.md §3 Asset Universe. Any symbol not present here will return 404 from /v1/assets/{symbol}/* endpoints.",
+  "assets": {
+    "BTC":    {"display_name": "Bitcoin",        "asset_class": "crypto"},
+    "ETH":    {"display_name": "Ethereum",       "asset_class": "crypto"},
+    "SOL":    {"display_name": "Solana",         "asset_class": "crypto"},
+    "Gold":   {"display_name": "Gold (XAU/USD)", "asset_class": "metals"},
+    "Silver": {"display_name": "Silver (XAG/USD)","asset_class": "metals"},
+    "GM":     {"display_name": "General Motors", "asset_class": "equity"},
+    "F":      {"display_name": "Ford",           "asset_class": "equity"},
+    "STLA":   {"display_name": "Stellantis",     "asset_class": "equity"},
+    "VIX":    {"display_name": "CBOE Volatility Index", "asset_class": "macro"},
+    "SPY":    {"display_name": "S&P 500 ETF",    "asset_class": "macro"},
+    "Copper": {"display_name": "Copper",         "asset_class": "macro"},
+    "DXY":    {"display_name": "US Dollar Index","asset_class": "macro"}
+  }
+}

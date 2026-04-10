@@ -1,0 +1,51 @@
+{
+  "_comment": "Asset Relationship Graph — static seed. Sourced from docs/architecture.md §9 Key Pairs. Types: amplifier, safe_haven, sector_peer, macro. Strength: 1 (weak) to 3 (strong). At Phase 3 this migrates to PostgreSQL asset_metadata; at Phase 1 we load it once at startup into app state.",
+  "relationships": {
+    "Gold": [
+      {"symbol": "Silver", "type": "amplifier",  "strength": 3},
+      {"symbol": "BTC",    "type": "safe_haven", "strength": 3},
+      {"symbol": "Copper", "type": "macro",      "strength": 3},
+      {"symbol": "SPY",    "type": "safe_haven", "strength": 2}
+    ],
+    "Silver": [
+      {"symbol": "Gold",   "type": "amplifier",  "strength": 3},
+      {"symbol": "Copper", "type": "macro",      "strength": 2}
+    ],
+    "BTC": [
+      {"symbol": "ETH",    "type": "amplifier",  "strength": 3},
+      {"symbol": "SOL",    "type": "amplifier",  "strength": 3},
+      {"symbol": "Gold",   "type": "safe_haven", "strength": 3}
+    ],
+    "ETH": [
+      {"symbol": "BTC",    "type": "amplifier",  "strength": 3},
+      {"symbol": "SOL",    "type": "amplifier",  "strength": 2}
+    ],
+    "SOL": [
+      {"symbol": "BTC",    "type": "amplifier",  "strength": 3},
+      {"symbol": "ETH",    "type": "amplifier",  "strength": 2}
+    ],
+    "GM": [
+      {"symbol": "F",      "type": "sector_peer","strength": 3},
+      {"symbol": "STLA",   "type": "sector_peer","strength": 3}
+    ],
+    "F": [
+      {"symbol": "GM",     "type": "sector_peer","strength": 3},
+      {"symbol": "STLA",   "type": "sector_peer","strength": 2}
+    ],
+    "STLA": [
+      {"symbol": "GM",     "type": "sector_peer","strength": 3},
+      {"symbol": "F",      "type": "sector_peer","strength": 2}
+    ],
+    "Copper": [
+      {"symbol": "Gold",   "type": "macro",      "strength": 3}
+    ],
+    "SPY": [
+      {"symbol": "VIX",    "type": "macro",      "strength": 3},
+      {"symbol": "Gold",   "type": "safe_haven", "strength": 2}
+    ],
+    "VIX": [
+      {"symbol": "SPY",    "type": "macro",      "strength": 3}
+    ],
+    "DXY": []
+  }
+}

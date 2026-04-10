@@ -26,8 +26,8 @@ _Last updated: 2026-04-10_
 | Infra | `backend/workers/celery_app.py` + `nlp_tasks.py` | COMPLETE |
 | Infra | `docker-compose up` starts all 5 services cleanly | COMPLETE |
 | Infra | TimescaleDB smoke test write/read confirmed | COMPLETE |
-| API | FastAPI `/v1/assets/{symbol}/sentiment` responding | NOT STARTED |
-| API | FastAPI `/v1/assets/{symbol}/related` responding | NOT STARTED |
+| API | FastAPI `/v1/assets/{symbol}/sentiment` responding | COMPLETE |
+| API | FastAPI `/v1/assets/{symbol}/related` responding | COMPLETE |
 
 **Completed 2026-04-09:**
 - Created `backend/workers/` module (`celery_app.py`, `nlp_tasks.py`, `__init__.py`)
@@ -62,8 +62,6 @@ _Last updated: 2026-04-10_
    full article bodies in MongoDB. When unblocked: label ~200 body-level
    rows (dual-annotator reconcilable via the same workflow as the headline
    set), extend `eval_finbert.py` with a `--source bodies` mode, re-run.
-2. API routes — `/v1/assets/{symbol}/sentiment`
-3. API routes — `/v1/assets/{symbol}/related`
 
 **FinBERT headline evaluation key numbers (2026-04-10):**
 
@@ -83,6 +81,59 @@ strategic/forward-looking CEO announcements like "Jim Farley Just Doubled
 Ford EV Ambitions" at high confidence. This is out-of-distribution text
 for PhraseBank-trained FinBERT and is not fixable by threshold tuning.
 Full diagnostic analysis: `outputs/finbert_eval_report.md`.
+
+**Completed 2026-04-10 (continued) — API routes workstream:**
+- Built the two Phase 1 free-tier API routes:
+  - `GET /v1/assets/{symbol}/sentiment` — returns current score with full
+    numeric payload (score, s_surprise, w_t, confidence, shock_flag,
+    signal_age_seconds, model_used, source_type, source_url, timestamp).
+    Rate limited to 60 requests per minute per client IP. Redis hot-cache
+    read-through with TimescaleDB fallback and 60s backfill. Cold-cache
+    returns 200 with `status: "no_data_yet"` and all numeric fields null.
+    Unknown symbols return 404.
+  - `GET /v1/assets/{symbol}/related` — returns related assets from the
+    static Asset Relationship Graph (seeded from architecture §9) with
+    each related asset's current score inlined. Rate limited to 30 req/min.
+    Symbols with no defined relationships return `related: []`; related
+    assets with no score yet have `score: null` and `shock_flag: false`.
+- Added `backend/api/` module with `deps.py`, `middleware/rate_limit.py`,
+  `routes/sentiment.py`, `routes/related.py`, and data fixtures
+  `api/data/assets.json` (Phase 1 asset allowlist) + `api/data/relationships.json`
+  (static relationship graph seed).
+- Wired into `backend/main.py` — lifespan now opens Redis alongside the
+  existing Timescale and Mongo pools, loads the asset allowlist and
+  relationship graph into `app.state` at startup, and registers both
+  routers at `/v1`.
+- Extended `backend/db/timescale.py:get_latest_score` to select
+  `source_type` and `confidence` as well, giving the API layer a single
+  source of truth for latest-score reads.
+- Implemented `backend/api/middleware/rate_limit.py` as a Redis
+  fixed-window counter keyed by `ratelimit:{ip}:{endpoint}:{window}`,
+  respecting `X-Forwarded-For` for future reverse-proxy compatibility,
+  emitting `X-RateLimit-*` response headers and `Retry-After` on 429.
+- Wrote `tests/test_api_sentiment.py` and `tests/test_api_related.py` —
+  12 tests total covering unknown-symbol 404, cold-cache no-data-yet,
+  Redis-hit and Timescale-hit paths, Redis backfill verification, and
+  rate-limit enforcement at both 60/min and 30/min thresholds. All 12
+  pass in under 2 seconds.
+- Dropped `pytest-postgresql` from the plan — it auto-loads on every
+  pytest run and needs `psycopg[binary]` or a system libpq on Windows,
+  which was breaking collection. The mock-based tests (patching
+  `get_latest_score` via `unittest.mock.AsyncMock`) give the same
+  isolation with less brittleness; the real DB path stays covered by
+  `tests/test_smoke_timescale.py`. Decision logged in the requirements
+  file and here.
+- Full test suite: 51 tests pass (excluding the container-dependent
+  `test_smoke_timescale.py`). No regressions in the existing NLP,
+  features, or ingestor tests.
+
+**Phase 1 exit gate — remaining items:**
+
+1. **FinBERT body-level F1 ≥ 0.80** — blocked on Benzinga ingestion
+   producing full article bodies in MongoDB. When unblocked: label
+   ~200 body-level rows via the same dual-annotator workflow used for
+   the headline set, extend `backend/nlp/eval_finbert.py` with a
+   `--source bodies` mode, re-run against the new test set.
 
 ---
 

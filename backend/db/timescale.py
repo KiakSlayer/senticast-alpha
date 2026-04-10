@@ -91,12 +91,18 @@ async def write_score(
 
 
 async def get_latest_score(asset_symbol: str) -> Optional[dict]:
-    """Return the most recent score row for an asset, or None."""
+    """Return the most recent score row for an asset, or None.
+
+    Returned dict contains every field the free-tier
+    /v1/assets/{symbol}/sentiment endpoint needs to serve, so the API
+    layer has a single source of truth for latest-score reads.
+    """
     pool = await get_pool()
     row = await pool.fetchrow(
         """
-        SELECT event_id, timestamp, asset_symbol, raw_score,
-               s_surprise, w_t, shock_flag, model_used, source_url
+        SELECT event_id, timestamp, asset_symbol, source_type,
+               raw_score, s_surprise, w_t, confidence,
+               shock_flag, model_used, source_url
         FROM sentiment_scores
         WHERE asset_symbol = $1
         ORDER BY timestamp DESC
