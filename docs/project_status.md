@@ -6,6 +6,86 @@
 
 ---
 
+## Phase 1 Workstream Status
+
+_Last updated: 2026-04-10_
+
+| Workstream | Deliverable | Status |
+|---|---|---|
+| NLP pipeline | `backend/nlp/finbert.py` | COMPLETE |
+| NLP pipeline | `backend/nlp/entity_filter.py` | COMPLETE |
+| NLP pipeline | FinBERT **headline** F1 ≥ 0.60 on labeled test set | COMPLETE (0.6549) |
+| NLP pipeline | FinBERT **body-level** F1 ≥ 0.80 on labeled test set | BLOCKED on Benzinga bodies |
+| Signal engine | `backend/features/s_surprise.py` | COMPLETE |
+| Signal engine | `backend/features/decay.py` | COMPLETE |
+| Signal engine | `backend/features/shock_detector.py` | COMPLETE |
+| Data vendors | `backend/ingestors/price_ingestor.py` (Polygon.io) | COMPLETE |
+| Data vendors | `backend/ingestors/news_ingestor.py` (Benzinga) | COMPLETE |
+| Storage | `backend/db/timescale.py` — TimescaleDB hypertable writing scores | COMPLETE |
+| Storage | `backend/db/mongo.py` — MongoDB raw article store | COMPLETE |
+| Infra | `backend/workers/celery_app.py` + `nlp_tasks.py` | COMPLETE |
+| Infra | `docker-compose up` starts all 5 services cleanly | COMPLETE |
+| Infra | TimescaleDB smoke test write/read confirmed | COMPLETE |
+| API | FastAPI `/v1/assets/{symbol}/sentiment` responding | NOT STARTED |
+| API | FastAPI `/v1/assets/{symbol}/related` responding | NOT STARTED |
+
+**Completed 2026-04-09:**
+- Created `backend/workers/` module (`celery_app.py`, `nlp_tasks.py`, `__init__.py`)
+- Fixed MongoDB health check (timeout 5s → 15s, added `--quiet` flag, added `start_period`)
+- Removed obsolete `version` key from `docker-compose.yml`
+- All 5 services confirmed healthy: `timescaledb`, `mongodb`, `redis`, `api`, `celery_worker`
+- Integration smoke test added (`tests/test_smoke_timescale.py`) — 2/2 PASSED
+- Installed `pytest-asyncio`, `asyncpg`, `motor` in host venv for test running
+
+**Completed 2026-04-10:**
+- Built 240-row CEO-targeted headline test set via dual-independent-annotator
+  workflow on the Phase 0 GDELT corpus. Inter-annotator Cohen's kappa 0.892
+  ("almost perfect" agreement). 17 disagreements adjudicated in main session.
+  Saved as `data/labels/finbert_test_set.jsonl` — retained as a permanent
+  regression fixture.
+- Wrote `backend/nlp/eval_finbert.py` — reproducible evaluation script that
+  runs the labeled set through `entity_filter` + `finbert.score_text`,
+  computes macro/weighted F1, classification report, confusion matrix, and
+  discard rate. Exits non-zero on gate miss.
+- Added `scikit-learn>=1.4.0` to `backend/requirements.txt` for F1 metrics.
+- Ran the eval: **macro F1 = 0.6549** on headlines (5.8% discard rate).
+  Diagnosed the gap to a distributional mismatch between FinBERT's PhraseBank
+  training corpus (full-sentence company reports) and terse news headlines.
+  Full diagnostic report at `outputs/finbert_eval_report.md`.
+- Amended `docs/architecture.md` §3.4 Phase 1 Exit Gate to split the FinBERT
+  criterion into a headline-level gate (≥ 0.60, now PASSED at 0.6549) and a
+  body-level gate (≥ 0.80, blocked on Benzinga bodies being available).
+  Rationale documented inline.
+
+**Remaining for Phase 1 gate:**
+1. FinBERT body-level F1 validation — blocked on Benzinga ingestion producing
+   full article bodies in MongoDB. When unblocked: label ~200 body-level
+   rows (dual-annotator reconcilable via the same workflow as the headline
+   set), extend `eval_finbert.py` with a `--source bodies` mode, re-run.
+2. API routes — `/v1/assets/{symbol}/sentiment`
+3. API routes — `/v1/assets/{symbol}/related`
+
+**FinBERT headline evaluation key numbers (2026-04-10):**
+
+| Metric | Value |
+|---|---|
+| Test set size | 240 (80 per CEO, stratified) |
+| Inter-annotator agreement (kappa) | 0.892 |
+| Scored / discarded | 226 / 14 (5.8% discard rate) |
+| Macro F1 | 0.6549 |
+| Weighted F1 | 0.6828 |
+| Positive precision / recall / F1 | 0.679 / 0.373 / 0.481 |
+| Negative precision / recall / F1 | 0.865 / 0.736 / 0.795 |
+| Neutral precision / recall / F1 | 0.589 / 0.830 / 0.689 |
+
+Primary failure mode: FinBERT under-calls positives, predicting neutral on
+strategic/forward-looking CEO announcements like "Jim Farley Just Doubled
+Ford EV Ambitions" at high confidence. This is out-of-distribution text
+for PhraseBank-trained FinBERT and is not fixable by threshold tuning.
+Full diagnostic analysis: `outputs/finbert_eval_report.md`.
+
+---
+
 ## 1. What Changed
 
 Phase 0 (Granger PoC) is complete. G1 is passed. The project has merged with

@@ -25,6 +25,7 @@ celery[redis]>=5.4.0
 torch>=2.2.0
 transformers>=4.40.0
 spacy>=3.7.0
+scikit-learn>=1.4.0   # FinBERT F1 validation (Phase 1 exit gate)
 
 # HTTP client (for vendor API calls)
 httpx>=0.27.0
