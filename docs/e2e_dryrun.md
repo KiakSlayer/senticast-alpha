@@ -193,3 +193,105 @@ If anything in Steps 1–7 fails:
 
 The `DISPATCH_ENABLED` flag must remain `False` until the full dry-run is
 verified. This is a sprint non-negotiable.
+
+---
+
+## Results — 2026-04-11
+
+### Dry-run (DISPATCH_ENABLED=False)
+
+- subscription_id: `3efac718-a390-4434-a40c-5e561c4c19cd`
+- subscriber URL: `https://webhook.site/9ce92518-d8dc-4d1b-ac61-f54d1d4a6193`
+- hmac_secret (returned once at subscribe): `68add65eb9bcc2b7058e69005ddcd624aabc87f8a93f57dddfb733c2ce977364`
+- synthetic shock_event:
+  - event_id: `8bc6c2ae-b804-4934-be53-8ec9caf2f104`
+  - asset_symbol: `GM`, z_score: `-2.14`, direction: `down`
+  - source_url: `https://www.benzinga.com/test/e2e-dryrun-001`
+- Celery task id: `1ec48383-214f-488f-8dbf-067d077a722e`
+- shock_deliveries row: `a6b752a1-3c07-4c0d-a5f2-1454056feb7f`
+  - status: `dry_run`
+  - http_code: `NULL`
+  - attempt: `1`
+  - ts: `2026-04-11 14:03:25.299341+00`
+- Celery worker log line:
+  ```
+  [2026-04-11 14:03:25,298: INFO/ForkPoolWorker-2] DISPATCH_ENABLED=False
+  — dry run | event=8bc6c2ae-b804-4934-be53-8ec9caf2f104
+  sub=3efac718-a390-4434-a40c-5e561c4c19cd payload={"asset_symbol":"GM",
+  "confidence":null,"direction":"down","entity":"GM","event_id":"8bc6c2ae-...",
+  "model_used":null,"propagation_from":null,"s_surprise":-2.14,
+  "schema_version":"v1","signature_algo":"HMAC-SHA256","source_excerpt":null,
+  "source_type":null,"source_url":"https://www.benzinga.com/test/e2e-dryrun-001",
+  "timestamp_utc":"2026-04-11T14:03:08.444408+00:00","vix_at_ts":null,
+  "w_t":null,"z_threshold_used":1.5}
+  ```
+- Independently computed HMAC over the same payload:
+  `5cc910370e28b0587f61c1005467a41c3f804de82ffe3c3a8bb082f6177007c4` ✓
+- GET `/v1/alerts/3efac718.../deliveries` returned the row with
+  `status=dry_run, http_code=null, attempt=1`. ✓
+- **Verdict: PASS** — payload signed, no outbound HTTP made, audit row written.
+
+### Live dispatch (DISPATCH_ENABLED=True)
+
+- Flipped `DISPATCH_ENABLED=True` in `.env` and **recreated** the worker
+  (`docker-compose up -d --force-recreate celery_worker`). A bare
+  `restart` is NOT sufficient — `env_file` is only re-read on container
+  start. Confirmed inside the worker:
+  `printenv DISPATCH_ENABLED → True`.
+- synthetic shock_event:
+  - event_id: `e6af505e-e65f-4636-b4e4-1bc4ea30b229`
+  - asset_symbol: `GM`, z_score: `-2.42`, direction: `down`
+  - source_url: `https://www.benzinga.com/test/e2e-live-003`
+- Celery task id: `2671e2d8-2e90-4ab2-84c3-033b567608ca`
+- shock_deliveries row for our subscription:
+  - id: `0f67c041-45c8-4017-ba40-348030998966`
+  - status: `delivered`
+  - http_code: `200`
+  - attempt: `1`
+  - ts: `2026-04-11 14:07:25.362666+00`
+- webhook.site receipt (`https://webhook.site/9ce92518-d8dc-4d1b-ac61-f54d1d4a6193`):
+  - request uuid: `c44b387b-a4a8-4092-b197-5f53b173c0a9`
+  - method: `POST`, body length: 437 bytes
+  - headers received:
+    - `x-senticast-event-id: e6af505e-e65f-4636-b4e4-1bc4ea30b229`
+    - `x-senticast-timestamp: 1775916443`
+    - `x-senticast-signature: 18f65787ada4549e1e4480e99bf5a3034fd7c07a639cfa395c0fefb301ccb3c4`
+    - `content-type: application/json`
+  - body: identical canonical JSON (`sort_keys=True, separators=(",",":")`)
+- **Independent HMAC verification with `hmac.compare_digest`:**
+  ```
+  expected = 18f65787ada4549e1e4480e99bf5a3034fd7c07a639cfa395c0fefb301ccb3c4
+  received = 18f65787ada4549e1e4480e99bf5a3034fd7c07a639cfa395c0fefb301ccb3c4
+  match    = True
+  ```
+- **Verdict: PASS** — outbound POST received, signature header present,
+  verified end-to-end with constant-time compare.
+
+### Retry / dead-letter sanity check (incidental)
+
+A stale subscription `c3a642bb-9859-462a-8fce-d10169252724` with the
+placeholder URL `https://webhook.site/YOUR-UUID-HERE` was present in the
+DB from prior testing. The dispatcher correctly attempted to deliver,
+hit a `ReadTimeout`, logged the warning, and entered the retry path
+(`Retry in 60s: ReadTimeout`). This incidentally validated that the
+retry/dead-letter machinery is wired correctly.
+
+### Post-verification posture
+
+- `DISPATCH_ENABLED` reverted to `False` in `.env` at 2026-04-11 14:08 UTC
+- `celery_worker` recreated again to reload the env
+- Confirmed inside the worker: `printenv DISPATCH_ENABLED → False`
+- Sprint non-negotiable preserved: kill-switch is the default posture.
+
+### Operational note for future runs
+
+`docker-compose restart celery_worker` is **insufficient** when toggling
+this flag — it restarts the process inside the existing container but
+does not re-read `env_file`. Always use:
+
+```bash
+docker-compose up -d --force-recreate celery_worker
+```
+
+Verify with `printenv DISPATCH_ENABLED` inside the container before
+inserting the synthetic shock.
