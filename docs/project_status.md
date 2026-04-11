@@ -1,6 +1,6 @@
 # Senticast — Project Specification
-**Version:** 2.1
-**Status:** Phase 0 COMPLETE · G1 PASSED · Phase 1 ACTIVE (85%) · Sprint Apr 13–24 2026
+**Version:** 2.2
+**Status:** Phase 0 COMPLETE · G1 PASSED · Phase 1 ACTIVE (95%) · Sprint Apr 13–24 2026
 **Classification:** Consumer SaaS Product + Signal Research Framework
 **Replaces:** Senticast Alpha Project Specification v1.0
 
@@ -8,7 +8,7 @@
 
 ## Phase 1 Workstream Status
 
-_Last updated: 2026-04-11_
+_Last updated: 2026-04-12_
 
 | Workstream | Deliverable | Status |
 |---|---|---|
@@ -20,6 +20,7 @@ _Last updated: 2026-04-11_
 | Signal engine | `backend/features/s_surprise.py` | ✅ COMPLETE |
 | Signal engine | `backend/features/decay.py` | ✅ COMPLETE |
 | Signal engine | `backend/features/shock_detector.py` | ✅ COMPLETE |
+| Signal engine | VIX regime gate — threshold 1.5/2.0/interpolation, `z_threshold_used` logged | ✅ COMPLETE |
 | Data vendors | `backend/ingestors/price_ingestor.py` (Polygon.io) | ✅ COMPLETE |
 | Data vendors | `backend/ingestors/news_ingestor.py` (Benzinga) | ✅ COMPLETE |
 | Storage | `backend/db/timescale.py` — TimescaleDB hypertable writing scores | ✅ COMPLETE |
@@ -29,14 +30,14 @@ _Last updated: 2026-04-11_
 | Infra | TimescaleDB smoke test write/read confirmed | ✅ COMPLETE |
 | API | FastAPI `/v1/assets/{symbol}/sentiment` responding | ✅ COMPLETE |
 | API | FastAPI `/v1/assets/{symbol}/related` responding | ✅ COMPLETE |
-| Webhook | DB migration — `subscriptions`, `shock_deliveries`, `failed_deliveries` tables | 🔲 Sprint Day 1 |
-| Webhook | `POST /v1/alerts/subscribe` + `DELETE` + delivery log endpoint | 🔲 Sprint Day 2 |
-| Webhook | `backend/workers/dispatch_tasks.py` — Celery dispatcher + HMAC + retries | 🔲 Sprint Day 3 |
-| Webhook | Hook dispatcher into `shock_detector.py`, `DISPATCH_ENABLED` flag, E2E test | 🔲 Sprint Day 4 |
-| Signal engine | VIX regime gate — threshold 1.5 / 2.0 / interpolation, `z_threshold_used` logged | 🔲 Sprint Day 4 |
+| Webhook | DB migration — `subscriptions`, `shock_deliveries`, `failed_deliveries` tables | ✅ COMPLETE |
+| Webhook | `POST /v1/alerts/subscribe` + `DELETE` + delivery log endpoint | ✅ COMPLETE |
+| Webhook | `backend/workers/dispatch_tasks.py` — Celery dispatcher + HMAC + retries | ✅ COMPLETE |
+| Webhook | Hook dispatcher into `shock_detector.py`, `DISPATCH_ENABLED` flag | ✅ COMPLETE |
+| Webhook | E2E dry-run — synthetic shock → signed POST → subscriber receipt | ✅ COMPLETE (2026-04-11) |
+| Validation | Backtest replay CLI + Z-vs-price chart for ≥ 1 real event | ✅ COMPLETE |
 | Infra | Public deployment — Hetzner CX22 + Caddy + HTTPS + custom domain | 🔲 Sprint Day 2–5 |
 | Infra | Landing page v0 — static HTML, hero, sample payload, beta signup | 🔲 Sprint Day 5 |
-| Validation | Backtest replay CLI + Z-vs-price chart for ≥ 1 real event | 🔲 Sprint Day 6 |
 
 **Completed 2026-04-09:**
 - Created `backend/workers/` module (`celery_app.py`, `nlp_tasks.py`, `__init__.py`)
@@ -103,11 +104,15 @@ CEO announcements. Out-of-distribution for PhraseBank-trained FinBERT; not
 fixable by threshold tuning. Full analysis: `outputs/finbert_eval_report.md`.
 
 **Phase 1 remaining (sprint Apr 13–24):**
-1. Webhook dispatcher + subscriptions model — sprint Days 1–4 (critical path)
-2. VIX regime gate — pulled forward from Phase 2, sprint Day 4 (~5 lines)
+1. ~~Webhook dispatcher + subscriptions model~~ — ✅ DONE (2026-04-11)
+2. ~~VIX regime gate~~ — ✅ DONE (2026-04-11)
 3. Public deployment on Hetzner CX22 + Caddy — sprint Days 2–5
-4. Backtest retrospective (≥ 1 Z-vs-price chart) — sprint Day 6
+4. ~~Backtest retrospective (≥ 1 Z-vs-price chart)~~ — ✅ DONE (2026-04-11)
 5. FinBERT body-level F1 — deferred to Phase 1.1 (blocked on Benzinga bodies)
+
+**Only 2 sprint items remain open:**
+- Hetzner CX22 deployment + Caddy + HTTPS + custom domain
+- Static landing page (hero, how-it-works, sample payload, beta signup)
 
 ---
 
@@ -264,11 +269,11 @@ PoC vendors. Validate FinBERT quality. Deploy publicly on Hetzner CX22.
 | FastAPI | `/v1/assets/{symbol}/sentiment` returning live scores | ✅ PASSED |
 | No yfinance | Zero references in production code | ✅ PASSED |
 | No GDELT | Zero references in production code | ✅ PASSED |
-| Webhook dispatcher | Signed POST to subscriber URL on shock | 🔲 Sprint Day 3 |
-| Subscriptions API | POST/DELETE `/v1/alerts/subscribe`, delivery log | 🔲 Sprint Day 2 |
-| E2E dry-run | Synthetic shock → valid HMAC POST → subscriber receipt | 🔲 Sprint Day 5 |
+| Webhook dispatcher | Signed POST to subscriber URL on shock | ✅ PASSED |
+| Subscriptions API | POST/DELETE `/v1/alerts/subscribe`, delivery log | ✅ PASSED |
+| E2E dry-run | Synthetic shock → valid HMAC POST → subscriber receipt | ✅ PASSED (2026-04-11) |
 | Public URL | HTTPS endpoint serving `/v1/assets/GM/sentiment` | 🔲 Sprint Day 2–5 |
-| Backtest | ≥ 1 Z-vs-price chart for a real historical event | 🔲 Sprint Day 6 |
+| Backtest | ≥ 1 Z-vs-price chart for a real historical event | ✅ PASSED |
 
 #### FinBERT gate amendment rationale (ADR — 2026-04-13)
 
