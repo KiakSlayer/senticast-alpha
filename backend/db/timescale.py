@@ -36,6 +36,21 @@ async def close_pool() -> None:
         _pool = None
 
 
+async def get_direct_connection() -> asyncpg.Connection:
+    """
+    Return a single direct asyncpg connection (no pool).
+
+    Use ONLY inside Celery tasks where asyncio.run() creates a fresh event
+    loop per invocation — the global pool is bound to the FastAPI event loop
+    and cannot be safely reused across asyncio.run() boundaries.
+
+    Do NOT use in FastAPI routes — use get_pool() there.
+    Caller is responsible for closing the connection (conn.close()).
+    """
+    settings = get_settings()
+    return await asyncpg.connect(settings.timescale_dsn)
+
+
 # ── Sentiment scores ──────────────────────────────────────────────────────
 
 

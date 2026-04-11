@@ -1,8 +1,16 @@
 """
 db/alerts.py — Subscription + delivery log persistence.
 
-All queries use asyncpg parameterised binds via the shared pool in
-db.timescale.get_pool(). Raw SQL string interpolation is forbidden.
+All queries use asyncpg parameterised binds. Raw SQL string interpolation is
+forbidden.
+
+Every helper accepts an optional `conn` parameter:
+  - If `conn` is provided (asyncpg.Connection), it is used directly.
+    This is the Celery-task path — the caller opened a direct connection with
+    get_direct_connection() to avoid the event-loop mismatch that arises when
+    asyncio.run() is used with the global pool.
+  - If `conn` is None, the shared pool is acquired via get_pool().
+    This is the FastAPI-route path — no changes to existing API routes needed.
 
 RULE: hmac_secret plaintext is stored in the subscriptions table so the
 dispatcher can compute HMAC-SHA256 over outbound payloads. It is shown once
@@ -47,7 +55,7 @@ async def insert_subscription(
     return dict(row)
 
 
-async def deactivate_subscription(subscription_id: UUID) -> bool:
+async def deactivate_subscription(subscription_id: UUID, conn=None) -> bool:
     """
     Soft-delete a subscription by setting active = FALSE.
 
@@ -55,8 +63,8 @@ async def deactivate_subscription(subscription_id: UUID) -> bool:
     In-flight deliveries are intentionally not cancelled — the dispatcher
     checks `active` on the next dequeue.
     """
-    pool = await get_pool()
-    result = await pool.execute(
+    c = conn or await get_pool()
+    result = await c.execute(
         "UPDATE subscriptions SET active = FALSE WHERE id = $1",
         subscription_id,
     )
@@ -83,7 +91,10 @@ async def get_subscription(subscription_id: UUID) -> Optional[dict]:
     return dict(row) if row else None
 
 
-async def get_active_subscriptions_for_symbol(asset_symbol: str) -> list[dict]:
+async def get_active_subscriptions_for_symbol(
+    asset_symbol: str,
+    conn=None,
+) -> list[dict]:
     """
     Return all active subscriptions that include the given asset_symbol.
 
@@ -91,8 +102,8 @@ async def get_active_subscriptions_for_symbol(asset_symbol: str) -> list[dict]:
     Returns hmac_secret (plaintext) for HMAC signing — never expose this to
     API consumers; it is for internal dispatcher use only.
     """
-    pool = await get_pool()
-    rows = await pool.fetch(
+    c = conn or await get_pool()
+    rows = await c.fetch(
         """
         SELECT id, url, hmac_secret, asset_symbols
         FROM subscriptions
@@ -103,24 +114,24 @@ async def get_active_subscriptions_for_symbol(asset_symbol: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-async def update_last_delivery_at(subscription_id: UUID) -> None:
+async def update_last_delivery_at(subscription_id: UUID, conn=None) -> None:
     """Record the time of a successful delivery on the subscription row."""
-    pool = await get_pool()
-    await pool.execute(
+    c = conn or await get_pool()
+    await c.execute(
         "UPDATE subscriptions SET last_delivery_at = NOW() WHERE id = $1",
         subscription_id,
     )
 
 
-async def increment_failures(subscription_id: UUID) -> int:
+async def increment_failures(subscription_id: UUID, conn=None) -> int:
     """
     Atomically increment failures_count and return the new value.
 
     The dispatcher uses the return value to decide whether to auto-deactivate
     the subscription (threshold: 5 consecutive dead-letters).
     """
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    c = conn or await get_pool()
+    row = await c.fetchrow(
         """
         UPDATE subscriptions
         SET failures_count = failures_count + 1
@@ -135,10 +146,10 @@ async def increment_failures(subscription_id: UUID) -> int:
 # ── Shock events ─────────────────────────────────────────────────────────
 
 
-async def get_shock_event(event_id: UUID) -> Optional[dict]:
+async def get_shock_event(event_id: UUID, conn=None) -> Optional[dict]:
     """Return a shock_events row by primary key, or None if not found."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    c = conn or await get_pool()
+    row = await c.fetchrow(
         """
         SELECT event_id, timestamp, asset_symbol, z_score, direction, source_url
         FROM shock_events
@@ -159,10 +170,11 @@ async def insert_delivery(
     status: str,
     http_code: Optional[int],
     attempt: int,
+    conn=None,
 ) -> None:
     """Write one shock_deliveries row (one attempt per row)."""
-    pool = await get_pool()
-    await pool.execute(
+    c = conn or await get_pool()
+    await c.execute(
         """
         INSERT INTO shock_deliveries (event_id, subscription_id, status, http_code, attempt)
         VALUES ($1, $2, $3, $4, $5)
@@ -180,10 +192,11 @@ async def insert_failed_delivery(
     event_id: UUID,
     subscription_id: UUID,
     final_error: Optional[str],
+    conn=None,
 ) -> None:
     """Write one failed_deliveries (dead-letter) row."""
-    pool = await get_pool()
-    await pool.execute(
+    c = conn or await get_pool()
+    await c.execute(
         """
         INSERT INTO failed_deliveries (event_id, subscription_id, final_error)
         VALUES ($1, $2, $3)

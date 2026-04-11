@@ -2,10 +2,11 @@
 tests/test_dispatch_tasks.py — unit tests for workers/dispatch_tasks.py.
 
 Isolated from real infrastructure:
-- DB helpers (db.alerts, db.timescale) are patched at their source.
-  Because _do_deliver uses local imports (`from db.alerts import X`), patching
-  the module attribute before the call works correctly — Python resolves the
-  name at import time within the function.
+- DB helpers are patched at workers.dispatch_tasks.* (where the names are
+  bound after the top-level imports) — patch where the name is used, not
+  where it is defined.
+- get_direct_connection() is patched to return a mock asyncpg.Connection
+  (not a pool) so the conn.fetchrow / conn.execute / conn.close pattern works.
 - Outbound HTTP is intercepted by respx (no real POSTs).
 - get_settings() is patched per-test to control DISPATCH_ENABLED.
 
@@ -89,14 +90,20 @@ def _make_self(retries: int = 0):
     return m
 
 
-# ── Pool mock that returns SUB_ROW from fetchrow ──────────────────────────────
+# ── Connection mock that returns SUB_ROW from fetchrow ────────────────────────
 
 
-def _pool_returning(row):
-    """Return a mock asyncpg pool whose fetchrow() returns `row`."""
-    pool = AsyncMock()
-    pool.fetchrow = AsyncMock(return_value=row)
-    return AsyncMock(return_value=pool)
+def _conn_returning(row):
+    """
+    Return an AsyncMock that, when awaited, yields a mock asyncpg Connection
+    whose fetchrow() returns `row`.  Mimics get_direct_connection().
+    """
+    conn = AsyncMock()
+    conn.fetchrow = AsyncMock(return_value=row)
+    conn.fetch = AsyncMock(return_value=[])
+    conn.execute = AsyncMock(return_value="UPDATE 1")
+    conn.close = AsyncMock()
+    return AsyncMock(return_value=conn)
 
 
 # ── Base patch context for _do_deliver ───────────────────────────────────────
@@ -125,17 +132,17 @@ def _base_patches(
     settings_mock.dispatch_enabled = dispatch_enabled
 
     return {
-        "db.alerts.get_shock_event":                     AsyncMock(return_value=shock_event),
-        "db.alerts.get_active_subscriptions_for_symbol": AsyncMock(return_value=[sub_row]),
-        "db.alerts.insert_delivery":   insert_delivery or AsyncMock(),
-        "db.alerts.insert_failed_delivery": insert_failed or AsyncMock(),
-        "db.alerts.update_last_delivery_at": update_ts or AsyncMock(),
-        "db.alerts.increment_failures": inc_fail or AsyncMock(return_value=1),
-        "db.alerts.deactivate_subscription": deactivate or AsyncMock(return_value=True),
-        "db.timescale.get_pool":        _pool_returning(sub_row),
-        "workers.dispatch_tasks._load_sentiment_score": AsyncMock(return_value=sentiment),
-        "workers.dispatch_tasks._load_vix_at_ts":       AsyncMock(return_value=vix),
-        "workers.dispatch_tasks.get_settings":           MagicMock(return_value=settings_mock),
+        "workers.dispatch_tasks.get_shock_event":                     AsyncMock(return_value=shock_event),
+        "workers.dispatch_tasks.get_active_subscriptions_for_symbol": AsyncMock(return_value=[sub_row]),
+        "workers.dispatch_tasks.insert_delivery":        insert_delivery or AsyncMock(),
+        "workers.dispatch_tasks.insert_failed_delivery": insert_failed or AsyncMock(),
+        "workers.dispatch_tasks.update_last_delivery_at": update_ts or AsyncMock(),
+        "workers.dispatch_tasks.increment_failures":     inc_fail or AsyncMock(return_value=1),
+        "workers.dispatch_tasks.deactivate_subscription": deactivate or AsyncMock(return_value=True),
+        "workers.dispatch_tasks.get_direct_connection":   _conn_returning(sub_row),
+        "workers.dispatch_tasks._load_sentiment_score":  AsyncMock(return_value=sentiment),
+        "workers.dispatch_tasks._load_vix_at_ts":        AsyncMock(return_value=vix),
+        "workers.dispatch_tasks.get_settings":            MagicMock(return_value=settings_mock),
     }
 
 
@@ -200,13 +207,13 @@ async def test_happy_path_delivered():
     self_mock = _make_self(retries=0)
 
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", insert_del),
-        patch("db.alerts.insert_failed_delivery", AsyncMock()),
-        patch("db.alerts.update_last_delivery_at", update_ts),
-        patch("db.alerts.increment_failures", AsyncMock(return_value=1)),
-        patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", insert_del),
+        patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.update_last_delivery_at", update_ts),
+        patch("workers.dispatch_tasks.increment_failures", AsyncMock(return_value=1)),
+        patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=SENTIMENT)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
@@ -231,9 +238,10 @@ async def test_happy_path_delivered():
 async def test_no_matching_subscriptions():
     insert_del = AsyncMock()
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.get_active_subscriptions_for_symbol", AsyncMock(return_value=[])),
-        patch("db.alerts.insert_delivery", insert_del),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(None)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.get_active_subscriptions_for_symbol", AsyncMock(return_value=[])),
+        patch("workers.dispatch_tasks.insert_delivery", insert_del),
     ):
         await _fan_out(str(EVENT_ID))
 
@@ -250,13 +258,13 @@ async def test_5xx_schedules_retry_at_60s():
 
     with pytest.raises(_RetryException) as exc_info:
         with (
-            patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-            patch("db.alerts.insert_delivery", AsyncMock()),
-            patch("db.alerts.insert_failed_delivery", AsyncMock()),
-            patch("db.alerts.update_last_delivery_at", AsyncMock()),
-            patch("db.alerts.increment_failures", AsyncMock(return_value=1)),
-            patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-            patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+            patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+            patch("workers.dispatch_tasks.insert_delivery", AsyncMock()),
+            patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+            patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+            patch("workers.dispatch_tasks.increment_failures", AsyncMock(return_value=1)),
+            patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+            patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
             patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=None)),
             patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
             patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
@@ -283,13 +291,13 @@ async def test_max_retries_dead_letters():
     inc_fail = AsyncMock(return_value=1)
 
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", insert_del),
-        patch("db.alerts.insert_failed_delivery", insert_fail),
-        patch("db.alerts.update_last_delivery_at", AsyncMock()),
-        patch("db.alerts.increment_failures", inc_fail),
-        patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", insert_del),
+        patch("workers.dispatch_tasks.insert_failed_delivery", insert_fail),
+        patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+        patch("workers.dispatch_tasks.increment_failures", inc_fail),
+        patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
@@ -319,13 +327,13 @@ async def test_5_dead_letters_deactivates_subscription():
     inc_fail = AsyncMock(return_value=AUTO_DEACTIVATE_THRESHOLD)
 
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", AsyncMock()),
-        patch("db.alerts.insert_failed_delivery", AsyncMock()),
-        patch("db.alerts.update_last_delivery_at", AsyncMock()),
-        patch("db.alerts.increment_failures", inc_fail),
-        patch("db.alerts.deactivate_subscription", deactivate),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+        patch("workers.dispatch_tasks.increment_failures", inc_fail),
+        patch("workers.dispatch_tasks.deactivate_subscription", deactivate),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
@@ -351,13 +359,13 @@ async def test_4xx_no_retry_failed_row():
 
     # Should NOT raise _RetryException
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", insert_del),
-        patch("db.alerts.insert_failed_delivery", AsyncMock()),
-        patch("db.alerts.update_last_delivery_at", AsyncMock()),
-        patch("db.alerts.increment_failures", AsyncMock(return_value=1)),
-        patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", insert_del),
+        patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+        patch("workers.dispatch_tasks.increment_failures", AsyncMock(return_value=1)),
+        patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
@@ -385,13 +393,13 @@ async def test_dispatch_disabled_dry_run():
     self_mock = _make_self(retries=0)
 
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", insert_del),
-        patch("db.alerts.insert_failed_delivery", AsyncMock()),
-        patch("db.alerts.update_last_delivery_at", AsyncMock()),
-        patch("db.alerts.increment_failures", AsyncMock(return_value=1)),
-        patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", insert_del),
+        patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+        patch("workers.dispatch_tasks.increment_failures", AsyncMock(return_value=1)),
+        patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=SENTIMENT)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=False)),
@@ -426,13 +434,13 @@ async def test_hmac_signature_header_matches():
     self_mock = _make_self(retries=0)
 
     with (
-        patch("db.alerts.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
-        patch("db.alerts.insert_delivery", AsyncMock()),
-        patch("db.alerts.insert_failed_delivery", AsyncMock()),
-        patch("db.alerts.update_last_delivery_at", AsyncMock()),
-        patch("db.alerts.increment_failures", AsyncMock(return_value=1)),
-        patch("db.alerts.deactivate_subscription", AsyncMock(return_value=True)),
-        patch("db.timescale.get_pool", _pool_returning(SUB_ROW)),
+        patch("workers.dispatch_tasks.get_shock_event", AsyncMock(return_value=SHOCK_EVENT)),
+        patch("workers.dispatch_tasks.insert_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.insert_failed_delivery", AsyncMock()),
+        patch("workers.dispatch_tasks.update_last_delivery_at", AsyncMock()),
+        patch("workers.dispatch_tasks.increment_failures", AsyncMock(return_value=1)),
+        patch("workers.dispatch_tasks.deactivate_subscription", AsyncMock(return_value=True)),
+        patch("workers.dispatch_tasks.get_direct_connection", _conn_returning(SUB_ROW)),
         patch("workers.dispatch_tasks._load_sentiment_score", AsyncMock(return_value=SENTIMENT)),
         patch("workers.dispatch_tasks._load_vix_at_ts", AsyncMock(return_value=None)),
         patch("workers.dispatch_tasks.get_settings", return_value=MagicMock(dispatch_enabled=True)),
