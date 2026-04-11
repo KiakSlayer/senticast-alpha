@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     finbert_confidence_threshold: float = 0.55  # discard below this
     spacy_model: str = "en_core_web_sm"
 
+    # ── Dispatcher ─────────────────────────────────────────────────────────
+    # MUST stay False until the E2E dry-run (synthetic shock → signed POST →
+    # subscriber receipt) passes. Never set True in code — only via env var.
+    # (CLAUDE.md rule 8)
+    dispatch_enabled: bool = False
+
     # ── Service ────────────────────────────────────────────────────────────
     environment: str = "development"
     log_level: str = "INFO"

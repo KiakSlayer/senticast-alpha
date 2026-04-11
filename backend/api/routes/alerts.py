@@ -22,7 +22,6 @@ Rate limits:
 """
 from __future__ import annotations
 
-import hashlib
 import secrets
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -80,11 +79,6 @@ class SubscribeRequest(BaseModel):
 # ── Helpers ──────────────────────────────────────────────────────────────
 
 
-def _hash_secret(plaintext: str) -> str:
-    """SHA-256 hex digest of the plaintext webhook secret."""
-    return hashlib.sha256(plaintext.encode("utf-8")).hexdigest()
-
-
 def _iso_utc(ts: Any) -> Optional[str]:
     if not isinstance(ts, datetime):
         return ts
@@ -108,16 +102,15 @@ async def create_subscription(payload: SubscribeRequest) -> dict[str, Any]:
     Create a new webhook subscription.
 
     The returned `hmac_secret` is shown exactly once — the caller is
-    responsible for storing it. The server keeps only the SHA-256 hash and
-    has no way to recover the plaintext.
+    responsible for storing it. The server stores the plaintext for HMAC
+    signing of outbound webhooks and never returns it again after this response.
     """
     hmac_secret = secrets.token_hex(32)
-    secret_hash = _hash_secret(hmac_secret)
 
     row = await insert_subscription(
         url=payload.url,
         asset_symbols=payload.asset_symbols,
-        hmac_secret_hash=secret_hash,
+        hmac_secret=hmac_secret,
         name=payload.name,
     )
 

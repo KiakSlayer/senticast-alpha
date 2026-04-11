@@ -11,7 +11,6 @@ Run from project root:
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 from datetime import datetime, timezone
@@ -114,12 +113,12 @@ async def test_post_subscribe_happy_path(app_client):
     assert UUID(body["id"])  # parseable UUID
     assert body["created_at"] is not None
 
-    # The DB layer must have received a SHA-256 hash, never the plaintext.
-    assert "hmac_secret_hash" in captured
-    assert captured["hmac_secret_hash"] != secret
-    assert captured["hmac_secret_hash"] == hashlib.sha256(secret.encode()).hexdigest()
-    # Defensive: the plaintext key must not appear in the insert kwargs at all.
-    assert "hmac_secret" not in captured
+    # The DB layer receives the plaintext secret (stored for HMAC signing).
+    # hmac_secret_hash is no longer used — storage design changed so the
+    # dispatcher can sign outbound payloads. (See 002_alerts.sql column comment.)
+    assert "hmac_secret" in captured
+    assert captured["hmac_secret"] == secret
+    assert "hmac_secret_hash" not in captured
 
 
 @pytest.mark.asyncio

@@ -19,7 +19,7 @@ celery_app = Celery(
     "senticast",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["workers.nlp_tasks"],
+    include=["workers.nlp_tasks", "workers.dispatch_tasks"],
 )
 
 celery_app.conf.update(

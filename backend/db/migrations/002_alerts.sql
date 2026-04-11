@@ -6,8 +6,11 @@
 -- (backend/workers/dispatch_tasks.py — sprint Day 3).
 -- Sourced from docs/architecture.md §4.2 "Webhook tables".
 --
--- RULE: outbound webhooks are HMAC-SHA256 signed. hmac_secret is shown once
--- at subscribe time and stored hashed only — never in plaintext.
+-- RULE: outbound webhooks are HMAC-SHA256 signed. hmac_secret plaintext is
+-- stored in the subscriptions table so the dispatcher can compute HMAC-SHA256
+-- over outbound payloads. The plaintext is shown once on POST /subscribe and
+-- stored here for signing use only — never returned to the client again.
+-- In production this column should be encrypted at rest (Phase 1.1).
 -- (CLAUDE.md rule 7)
 
 -- ── shock_events ──────────────────────────────────────────────────────────
@@ -37,7 +40,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     url               TEXT            NOT NULL,
     asset_symbols     TEXT[]          NOT NULL,
     name              TEXT,
-    hmac_secret_hash  TEXT            NOT NULL,   -- SHA-256 of plaintext secret
+    hmac_secret       TEXT            NOT NULL,   -- plaintext; shown once at subscribe, stored for HMAC signing
     created_at        TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
     last_delivery_at  TIMESTAMPTZ,
     failures_count    INT             NOT NULL DEFAULT 0,
