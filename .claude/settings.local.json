@@ -22,7 +22,11 @@
       "Bash(python:*)"
     ]
   },
+  "enabledMcpjsonServers": [
+    "claude-flow"
+  ],
   "enabledPlugins": {
     "code-review@claude-plugins-official": true
-  }
+  },
+  "enableAllProjectMcpServers": true
 }
