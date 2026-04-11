@@ -40,6 +40,11 @@ Thumbs.db
 # MCP server config — machine-local, no secrets but not project code
 .mcp.json
 
+# TLS / SSH key material — never committed
+*.pem
+*.key
+*.crt
+
 # Backtest generated outputs — jsonl/csv/parquet are regenerated each run
 # Submission charts (chart_GM_20240131_1000.png, chart_aggregate_car.png) are
 # tracked by name; additional run charts are excluded here.
