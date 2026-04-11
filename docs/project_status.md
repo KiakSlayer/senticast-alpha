@@ -36,6 +36,16 @@ _Last updated: 2026-04-12_
 | Webhook | Hook dispatcher into `shock_detector.py`, `DISPATCH_ENABLED` flag | ✅ COMPLETE |
 | Webhook | E2E dry-run — synthetic shock → signed POST → subscriber receipt | ✅ COMPLETE (2026-04-11) |
 | Validation | Backtest replay CLI + Z-vs-price chart for ≥ 1 real event | ✅ COMPLETE |
+| Backtest | `fetch_prices_yfinance.py` — 7 resolutions, 7 assets | 🔲 NOT STARTED |
+| Backtest | `fetch_corpus_gdelt.py` — GDELT 2023–2024 corpus | 🔲 NOT STARTED |
+| Backtest | `entity_detector.py` — 3-layer hybrid NER | 🔲 NOT STARTED |
+| Backtest | `replay.py` — full corpus run (`--source gdelt`) | 🔲 NOT STARTED |
+| Backtest | `ic.py` — multi-resolution IC (1h/4h/1d) | 🔲 NOT STARTED |
+| Backtest | `car.py` — multi-resolution CAR + auto-select | 🔲 NOT STARTED |
+| Backtest | `granger.py` — full corpus multi-asset | 🔲 NOT STARTED |
+| Backtest | `price_discovery.py` — 5min price discovery curve | 🔲 NOT STARTED |
+| Backtest | `ablation.py` — entity detection layers | 🔲 NOT STARTED |
+| Backtest | `generate_submission.py` — LaTeX + PNG figures | 🔲 NOT STARTED |
 | Infra | Public deployment — Hetzner CX22 + Caddy + HTTPS + custom domain | 🔲 Sprint Day 2–5 |
 | Infra | Landing page v0 — static HTML, hero, sample payload, beta signup | 🔲 Sprint Day 5 |
 
@@ -274,6 +284,28 @@ PoC vendors. Validate FinBERT quality. Deploy publicly on Hetzner CX22.
 | E2E dry-run | Synthetic shock → valid HMAC POST → subscriber receipt | ✅ PASSED (2026-04-11) |
 | Public URL | HTTPS endpoint serving `/v1/assets/GM/sentiment` | 🔲 Sprint Day 2–5 |
 | Backtest | ≥ 1 Z-vs-price chart for a real historical event | ✅ PASSED |
+| Backtest IC | IC_1h > 0 with t-stat > 2.0 on ≥ 3 assets | 🔲 Pending |
+| Granger full corpus | p < 0.05 Bonferroni on ≥ 2 assets at 1h | 🔲 Pending |
+| Entity ablation | Hybrid NER IC > baseline alias-only IC | 🔲 Pending |
+
+---
+
+## Known Constraints (Phase 1 Backtest)
+
+- Sub-hourly bars (5min, 15min, 30min) limited to ~60 days from pull date
+  (yfinance constraint). Used for price discovery curves on recent events only.
+  Full IC/Granger analysis uses 1h+ bars only.
+- GDELT corpus quality varies — crypto coverage weaker than equity, body text
+  often absent. Body extraction via `newspaper4k` attempted; expected 40–70%
+  yield.
+- yfinance data subject to split/dividend adjustments. Documented in
+  methodology; acceptable for backtest validation.
+- FinBERT body-level F1 gate (≥ 0.80) deferred to Phase 1.1 — blocked on
+  Benzinga body corpus accumulation.
+- Bonferroni correction applied across all `n_assets × n_intervals × n_lags`
+  combinations. Adjusted alpha = `0.05 / (7 × 3 × 3)` = 0.00079.
+
+---
 
 #### FinBERT gate amendment rationale (ADR — 2026-04-13)
 

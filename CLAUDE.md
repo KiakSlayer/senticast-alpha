@@ -183,6 +183,56 @@ Non-negotiable rules inherited from the PoC and enforced at all future stages.
     DB records, webhook payloads, API responses. Never present a propagated
     signal as primary.
 
+11. **yfinance is permitted for backtesting only — never in the live pipeline.**
+    See rule 16 below.
+
+12. **GDELT 2.0 DOC API is permitted for backtest corpus only — never in the
+    live pipeline.** The live pipeline uses Benzinga (see rule 3).
+
+13. **All backtest results must document which entity detection layers were
+    active.** See rule 17 below.
+
+14. **Multiple testing correction is mandatory.** Report Bonferroni-corrected
+    p-values alongside raw values. See rule 18 below.
+
+15. **Multi-resolution price data — document the tier in every script that
+    fetches prices.** Price data is fetched at seven resolutions: 5min, 15min,
+    30min (event windows, ~60 day yfinance limit), 1h, 4h (corpus, ~730 day
+    limit), 1d, 1wk (full history, no limit). Sub-hourly bars are used for
+    price discovery curves only — never for IC or Granger which require full
+    2-year coverage.
+
+16. **yfinance scope is backtest-only.** Never use yfinance in the live
+    pipeline — that is a production bug (see rule 2). Every file using yfinance
+    must include the comment:
+    ```
+    # yfinance: backtesting only.
+    # Replace with Polygon.io for production.
+    ```
+
+17. **Entity detection uses a three-layer hybrid.** The layers are: (1) static
+    aliases, (2) TF-IDF asset-context vocabulary (corpus-derived, top-50
+    discriminative terms), (3) FinBERT relevance filter (reuses existing model,
+    no new weights). Active layers are controlled by the `ENTITY_DETECTOR_LAYERS`
+    config flag. Every backtest result must document which layers were active.
+    Ablation results must be reported alongside full-hybrid results.
+
+18. **Multiple testing correction is mandatory across all p-values.** Report
+    Bonferroni-corrected p-values alongside raw values. Adjusted alpha =
+    `0.05 / (n_assets × n_intervals × n_lags)`. Document the correction formula
+    in every results file. Never report raw p-values alone.
+
+19. **IC suspicion threshold must be enforced.** IC > 0.15 is suspicious —
+    triggers WARNING log and `suspicious=true` in results. IC > 0.10 triggers a
+    note. Do not present suspicious IC to the advisor without investigating for
+    lookahead contamination first.
+
+20. **Price discovery curves use 5min bars on recent shock events** (within the
+    ~60 day yfinance sub-hourly limit). If no recent real shocks exist, use the
+    synthetic fixture labeled clearly as such. Alpha window boundaries are
+    computed algorithmically — never manually selected. Outputs go to
+    `outputs/submission/`.
+
 ---
 
 ## Phase 1 Hard Guardrails

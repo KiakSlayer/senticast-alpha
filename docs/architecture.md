@@ -581,4 +581,125 @@ and evaluated separately in backtest. Never treat a propagated signal as primary
 
 ---
 
+## §6 — Backtest Architecture
+
+### §6.1 Data Sources
+
+| Source | Purpose | Tier | Cost |
+|--------|---------|------|------|
+| GDELT 2.0 DOC API | News corpus 2023–2024 | Backtest only | Free |
+| yfinance | Historical OHLCV at all resolutions | Backtest only | Free |
+| Polygon.io | Live OHLCV bars | Production only | $29/mo |
+
+GDELT: free, no API key required, rate-limited to 1 req/sec.
+yfinance: backtesting only — never in the live pipeline (Rule 16).
+Polygon.io: live pipeline only — never in backtest (Rule 2).
+
+### §6.2 Price Resolution Tiers
+
+| Tier | Intervals | Coverage | Purpose |
+|------|-----------|----------|---------|
+| 1 | 1d, 1wk | 2021–2024 (no limit) | IC + Granger + long CAR |
+| 2 | 1h, 4h | ~730 days from pull | Primary IC + CAR + Granger |
+| 3 | 5min, 15min, 30min | ~60 days from pull | Price discovery curves only |
+
+Tier 3 constraint: yfinance sub-hourly data is limited to approximately
+60 days from the pull date. Sub-hourly analysis is therefore conducted on
+recent shock events captured by the live pipeline. Historical events
+(2023–2024) use 1h as the finest resolution. Document the tier in every
+script that fetches prices (Rule 15).
+
+### §6.3 Entity Detection — Three-Layer Hybrid
+
+This is the CS technical contribution of the thesis.
+
+**Layer 1 — Static aliases (baseline):**
+15–20 manually curated terms per asset including CEO name, company name,
+ticker, products, common shorthand. High precision, limited recall.
+
+**Layer 2 — TF-IDF asset-context vocabulary:**
+Top-50 discriminative terms per asset extracted from the GDELT corpus
+using TF-IDF. Catches implicit references the static map misses
+("Detroit automaker", "Barra's restructuring"). Vocabulary saved to
+`data/entity/tfidf_vocab.json`.
+
+**Layer 3 — FinBERT relevance filter:**
+Reuses existing `ProsusAI/finbert` model as a binary relevance classifier.
+No new model weights required. Filters false positives where asset aliases
+appear in unrelated context.
+
+Active layers are controlled by the `ENTITY_DETECTOR_LAYERS` config flag
+(Rule 17). Ablation study: three runs with layers 1, 1+2, 1+2+3 compare
+IC, entity recall, and false positive rate. This quantifies the contribution
+of each layer.
+
+### §6.4 Study Design
+
+Two-tier design separating statistical validity from mechanistic evidence:
+
+**Tier 1 — Full corpus statistical analysis:**
+- Assets: GM, F, STLA, BTC, ETH, GLD, SLV
+- Period: 2023-01-01 to 2024-12-31
+- Tests: Spearman IC with bootstrap 95% CI, Granger causality
+- Intervals: 1h, 4h, 1d
+- Lags: 1, 2, 4 per asset per interval
+- Multiple testing: Bonferroni correction (Rule 18)
+- Adjusted alpha: `0.05 / (7 assets × 3 intervals × 3 lags)` = 0.00079
+
+**Tier 2 — Event study and price discovery:**
+- CAR at +1h, +4h, +1d per fired shock event
+- Events auto-selected by signed CAR magnitude (algorithmic, not
+  manual — prevents cherry-picking)
+- Price discovery curve at 5min for recent events (Rule 20)
+
+### §6.5 Statistical Discipline
+
+**Point-in-time:** `replay_ts` strict `<` filter enforced at
+`compute_s_surprise`. Z computed before appending current score to
+history accumulator (Rule 9).
+
+**Multiple testing:** Bonferroni correction across all
+`asset × interval × lag` combinations. Both raw and corrected p-values
+reported. Adjusted alpha = `0.05 / (n_assets × n_intervals × n_lags)` (Rule 18).
+
+**Lookahead guard:** IC > 0.15 triggers STOP and manual review before
+any results are presented (Rule 19).
+
+**Reproducibility:** `random.seed(42)` and `np.random.seed(42)` in every
+script using RNG. Local generators preferred (`np.random.default_rng(42)`)
+over global state mutation.
+
+**Survivorship:** current universe (GM, F, STLA, BTC, ETH, GLD, SLV) all
+listed throughout the 2023–2024 test window — no survivorship bias.
+
+### §6.6 Output Files
+
+All final outputs written to `outputs/submission/`:
+
+| File | Content |
+|------|---------|
+| `ic_table.png` + `.tex` | IC across assets × intervals (Figure 1) |
+| `chart_discovery_{asset}_{date}.png` | Price discovery curve at 5min (Figure 2) |
+| `chart_aggregate_car.png` | Mean signed CAR bar chart (Figure 3) |
+| `granger_table.png` + `.tex` | Granger p-values (raw + Bonferroni) (Figure 4) |
+| `ablation_table.png` + `.tex` | Entity detection ablation (Figure 5) |
+| `event_registry.csv` | Pre-registered events with CAR results (Table 1) |
+
+### §6.7 Known Constraints
+
+1. Sub-hourly bars (5min, 15min, 30min) limited to ~60 days from pull
+   date (yfinance constraint). Used for price discovery curves on recent
+   events only. Full IC/Granger analysis uses 1h+ bars.
+2. GDELT body text often absent — headline sentiment is the primary input
+   for the 2023–2024 corpus. Body extraction attempted via `newspaper4k`
+   where available.
+3. yfinance data subject to split/dividend adjustment errors — documented
+   in methodology; acceptable for backtest validation.
+4. Beta estimation uses simple OLS market model vs SPY (not Fama-French
+   3-factor) — adequate for Phase 1 evidence.
+5. GDELT coverage varies by asset and date range — crypto coverage weaker
+   than equity coverage; documented in limitations.
+
+---
+
 *Senticast · Architecture Reference v2.1 · 2026-04-11 · Confidential*
