@@ -203,3 +203,56 @@ async def get_ohlcv(
         limit,
     )
     return [dict(r) for r in rows]
+
+
+async def get_ohlcv_in_range(
+    asset_symbol: str,
+    from_ts: datetime,
+    to_ts: datetime,
+    bar_interval: str = "1h",
+) -> list[dict]:
+    """
+    Return OHLCV bars in [from_ts, to_ts] sorted ASC by timestamp.
+
+    Used by the backtest CAR module to fetch an event window and a
+    pre-event beta-estimation window. Empty list if no bars exist —
+    callers MUST handle this and skip the event rather than fabricate
+    prices (CLAUDE.md rule: no synthetic fills).
+    """
+    pool = await get_pool()
+    rows = await pool.fetch(
+        """
+        SELECT timestamp, open, high, low, close, volume
+        FROM ohlcv_prices
+        WHERE asset_symbol = $1 AND bar_interval = $2
+          AND timestamp >= $3 AND timestamp <= $4
+        ORDER BY timestamp ASC
+        """,
+        asset_symbol,
+        bar_interval,
+        from_ts,
+        to_ts,
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_vix_at(ts: datetime) -> Optional[float]:
+    """
+    Point-in-time VIX: latest close at or before ts.
+
+    Returns None if no VIX bar exists ≤ ts — the caller should fall back
+    to the risk-on threshold (regime.get_shock_threshold(None) == 1.5).
+    Used by the backtest replay to compute the historical VIX-aware
+    shock threshold for any given article timestamp.
+    """
+    pool = await get_pool()
+    row = await pool.fetchrow(
+        """
+        SELECT close FROM ohlcv_prices
+        WHERE asset_symbol = 'VIX' AND timestamp <= $1
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """,
+        ts,
+    )
+    return float(row["close"]) if row else None

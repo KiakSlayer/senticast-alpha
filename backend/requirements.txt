@@ -30,6 +30,10 @@ scikit-learn>=1.4.0   # FinBERT F1 validation (Phase 1 exit gate)
 # HTTP client (for vendor API calls)
 httpx>=0.27.0
 
+# Backtest (sprint item 6)
+scipy>=1.11.0                    # Spearman rank correlation for IC
+matplotlib>=3.8.0                # Z-vs-price + aggregate CAR charts
+
 # Utilities
 python-dotenv>=1.0.0
 
