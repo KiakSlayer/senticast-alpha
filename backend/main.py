@@ -6,7 +6,7 @@ from config import get_settings
 from db.timescale import get_pool, close_pool
 from db.mongo import get_client, close_client
 from api.deps import close_redis, get_redis, load_assets, load_relationships
-from api.routes import sentiment, related
+from api.routes import alerts, sentiment, related
 
 settings = get_settings()
 
@@ -42,3 +42,4 @@ async def health() -> dict:
 # Phase 1 free-tier route modules.
 app.include_router(sentiment.router, prefix="/v1")
 app.include_router(related.router, prefix="/v1")
+app.include_router(alerts.router, prefix="/v1")
