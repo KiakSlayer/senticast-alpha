@@ -64,7 +64,6 @@ data/corpus/seen_urls.db-shm
 data/corpus/seen_urls.db-wal
 data/corpus/gkg_checkpoint.jsonl
 data/corpus/gdelt_export_checkpoint.json
-data/corpus/finnhub_checkpoint.json
 
 # Claude Code backend tool state
 backend/.claude/
