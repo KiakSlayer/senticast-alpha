@@ -124,6 +124,9 @@ def _load_return_series(
     parquet_path = _Path("data/prices") / f"{asset}_{interval}.parquet"
     if parquet_path.exists():
         df = pd.read_parquet(parquet_path, engine="pyarrow")
+        # yfinance writes columns as Title-case ("Close", "Open", ...).
+        # Normalise to lowercase so downstream lookups are consistent.
+        df.columns = [str(c).lower() for c in df.columns]
         if df.index.tz is None:
             df.index = df.index.tz_localize("UTC")
         else:

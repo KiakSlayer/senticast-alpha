@@ -1,0 +1,44 @@
+[
+  {
+    "event_id": "https://www.bucksfreepress.co.uk/news/national/24475590.surgeon-urges-doctors-speak-horrific-injuries-gaza/",
+    "asset": "F",
+    "t0": "2024-07-25T12:30:00+00:00",
+    "direction": "down",
+    "z_score": -1.8578704087190256,
+    "beta": 0.8700620875944263,
+    "CAR_1h": -0.1917337139179365,
+    "CAR_4h": -0.19339600136073448,
+    "CAR_1d": -0.2000491178290657,
+    "signed_CAR_1h": 0.1917337139179365,
+    "signed_CAR_4h": 0.19339600136073448,
+    "signed_CAR_1d": 0.2000491178290657
+  },
+  {
+    "event_id": "https://www.stroudnewsandjournal.co.uk/news/national/24475590.surgeon-urges-doctors-speak-horrific-injuries-gaza/",
+    "asset": "F",
+    "t0": "2024-07-25T12:30:00+00:00",
+    "direction": "down",
+    "z_score": -1.8578704087190256,
+    "beta": 0.8700620875944263,
+    "CAR_1h": -0.1917337139179365,
+    "CAR_4h": -0.19339600136073448,
+    "CAR_1d": -0.2000491178290657,
+    "signed_CAR_1h": 0.1917337139179365,
+    "signed_CAR_4h": 0.19339600136073448,
+    "signed_CAR_1d": 0.2000491178290657
+  },
+  {
+    "event_id": "https://www.milfordmercury.co.uk/news/national/24475590.surgeon-urges-doctors-speak-horrific-injuries-gaza/",
+    "asset": "F",
+    "t0": "2024-07-25T12:30:00+00:00",
+    "direction": "down",
+    "z_score": -1.8578704087190256,
+    "beta": 0.8700620875944263,
+    "CAR_1h": -0.1917337139179365,
+    "CAR_4h": -0.19339600136073448,
+    "CAR_1d": -0.2000491178290657,
+    "signed_CAR_1h": 0.1917337139179365,
+    "signed_CAR_4h": 0.19339600136073448,
+    "signed_CAR_1d": 0.2000491178290657
+  }
+]

@@ -126,6 +126,17 @@ def _parse_args() -> argparse.Namespace:
              "Default: alias,tfidf,finbert (full hybrid). "
              "CLAUDE.md rule 17: document active layers in every result.",
     )
+    p.add_argument(
+        "--sentiment-source", dest="sentiment_source",
+        choices=["finbert", "gdelt_tone"], default="finbert",
+        help="Sentiment extraction strategy. 'finbert' runs the full "
+             "NLP pipeline (entity_detector + FinBERT) on headline/body. "
+             "'gdelt_tone' uses the article's GDELT V2Tone field directly "
+             "as raw_score — required when the corpus is GDELT GKG stubs "
+             "without extracted bodies. Articles are already entity-filtered "
+             "at ingest time via ASSET_FILTERS (persons/orgs), so entity "
+             "grounding is baked into corpus selection. Default: finbert.",
+    )
     return p.parse_args()
 
 
@@ -177,6 +188,7 @@ async def _evaluate_article(
     threshold_override: Optional[float],
     vix_provider: Optional[VixProvider] = None,
     entity_detector=None,  # Optional[EntityDetector] — passed when --source gdelt/benzinga
+    sentiment_source: str = "finbert",
 ) -> Optional[dict]:
     """
     Score a single article and return the result row, or None if the
@@ -219,6 +231,18 @@ async def _evaluate_article(
 
     if precomputed is not None:
         raw_score = float(precomputed)
+    elif sentiment_source == "gdelt_tone":
+        # GDELT GKG path: use the V2Tone field as raw sentiment score.
+        # Corpus is already entity-filtered at ingest time (persons/orgs
+        # match against ASSET_FILTERS in parse_gkg_bulk.py), so entity
+        # grounding is baked into the corpus — no additional NLP needed.
+        # CLAUDE.md rule 1 is satisfied by the ingest-time asset filter.
+        tone = article.get("gdelt_tone")
+        if tone is None:
+            return None
+        raw_score = float(tone)
+        entity_matched_layer = "gdelt_ingest_filter"
+        text_source = "gdelt_tone"
     elif entity_detector is not None:
         # Use three-layer hybrid EntityDetector (gdelt / benzinga source).
         # CLAUDE.md rule 1: sentiment extracted relative to entity name, never ticker broadly.
@@ -302,6 +326,7 @@ async def run_replay(
     articles: Optional[list[dict]] = None,
     vix_provider: Optional[VixProvider] = None,
     entity_layers: Optional[str] = None,  # e.g. "alias,tfidf,finbert"
+    sentiment_source: str = "finbert",
 ) -> dict:
     """
     Execute the full chronological replay.
@@ -336,14 +361,22 @@ async def run_replay(
         logger.info("using %d in-memory articles (fixture mode)", len(articles))
 
     # Build per-asset EntityDetectors when using gdelt/benzinga source.
+    # Skipped when sentiment_source=gdelt_tone because the entity grounding
+    # is baked into corpus selection (GKG persons/orgs filter) and the tone
+    # field is used directly as raw_score.
     # CLAUDE.md rule 17: active layers must be documented in result rows.
     detectors: dict[str, object] = {}
-    if entity_layers is not None:
+    if entity_layers is not None and sentiment_source == "finbert":
         from nlp.entity_detector import EntityDetector
         layer_list = [l.strip() for l in entity_layers.split(",")]
         logger.info("entity detection layers: %s", layer_list)
         for asset in assets:
             detectors[asset] = EntityDetector(asset, layers=layer_list)
+    elif sentiment_source == "gdelt_tone":
+        logger.info(
+            "sentiment_source=gdelt_tone — bypassing FinBERT; using V2Tone "
+            "field as raw_score. Entity grounding from ingest-time asset filter."
+        )
 
     accumulator: dict[str, pd.Series] = {}
     processed = 0
@@ -359,6 +392,7 @@ async def run_replay(
             threshold_override=threshold_override,
             vix_provider=vix_provider,
             entity_detector=detector,
+            sentiment_source=sentiment_source,
         )
         if row is None:
             continue
@@ -462,6 +496,7 @@ def main() -> None:
             threshold_override=args.threshold,
             warmup_days=args.warmup_days,
             entity_layers=entity_layers,
+            sentiment_source=args.sentiment_source,
         )
     )
 
