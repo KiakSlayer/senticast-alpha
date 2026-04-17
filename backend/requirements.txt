@@ -33,6 +33,11 @@ httpx>=0.27.0
 # Backtest (sprint item 6)
 scipy>=1.11.0                    # Spearman rank correlation for IC
 matplotlib>=3.8.0                # Z-vs-price + aggregate CAR charts
+yfinance>=0.2.40                 # Historical OHLCV — backtesting only (CLAUDE.md rule 16)
+statsmodels>=0.14.0              # Granger causality + ADF stationarity tests
+newspaper4k>=0.9.3               # Full article body extraction from GDELT URLs
+finnhub-python>=2.4.0            # Finnhub news API — backtesting corpus only
+pandas>=2.0.0                    # Data manipulation (batch layer only — rule 6)
 
 # Utilities
 python-dotenv>=1.0.0

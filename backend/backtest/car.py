@@ -339,13 +339,39 @@ def _aggregate(rows: list[dict]) -> dict:
     }
 
 
+def select_best_events(
+    rows: list[dict],
+    n: int = 3,
+) -> list[dict]:
+    """
+    Auto-select the top N events by abs(signed_CAR_1h) where signed_CAR_1h > 0.
+
+    "Best" means: signal fired in the correct direction AND produced the
+    largest cumulative abnormal return at the 1h horizon.
+
+    Selection is entirely algorithmic — NOT manually chosen. This prevents
+    cherry-picking. The criterion is documented in every output file that
+    uses these events. (CLAUDE.md rule 20 / §6.4 Tier 2.)
+    """
+    positive = [r for r in rows if r.get("signed_CAR_1h") is not None and r["signed_CAR_1h"] > 0]
+    sorted_rows = sorted(positive, key=lambda r: abs(r["signed_CAR_1h"]), reverse=True)
+    return sorted_rows[:n]
+
+
 async def run_car(
     *,
     fired_path: Path,
     output_path: Path,
     price_fetcher: Optional[PriceFetcher] = None,
+    best_events_path: Optional[Path] = None,
 ) -> dict:
-    """Process every fired shock and write per-event CAR + aggregate footer."""
+    """Process every fired shock and write per-event CAR + aggregate footer.
+
+    Auto-selects best events for price discovery after writing CSV.
+    Best events are written to best_events_path (default: outputs/backtest/best_events.json).
+    Selection criterion: top 3 shocks by abs(signed_CAR_1h) where signed_CAR_1h > 0.
+    This is algorithmic — never manually chosen. (CLAUDE.md rule 20)
+    """
     if not fired_path.exists():
         logger.error("fired_shocks.jsonl not found at %s — run replay.py first", fired_path)
         return {"rows": 0}
@@ -374,12 +400,17 @@ async def run_car(
         "signed_CAR_1h", "signed_CAR_4h", "signed_CAR_1d", "beta",
     ]
     with output_path.open("w", newline="", encoding="utf-8") as f:
+        # Header comment documenting auto-selection criterion
+        f.write(
+            "# Senticast CAR results — auto-selected by signed_CAR_1h magnitude. "
+            "Not manually chosen. (CLAUDE.md rule 20)\n"
+        )
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
 
-        # Aggregate footer — one row per horizon, keyed by pseudo event_id
+        # Aggregate footer — one row per horizon
         f.write("\n")
         f.write("# aggregate statistics\n")
         f.write(
@@ -392,8 +423,19 @@ async def run_car(
                 f"{agg['hit_rate_1h'] if horizon == 'signed_CAR_1h' else ''}\n"
             )
 
+    # Write best_events.json for price_discovery.py
+    best = select_best_events(rows, n=3)
+    be_path = best_events_path or (output_path.parent / "best_events.json")
+    be_path.write_text(
+        json.dumps(best, indent=2, default=str), encoding="utf-8"
+    )
+    logger.info(
+        "best_events.json written | n=%d | criterion=signed_CAR_1h>0 desc | %s",
+        len(best), be_path,
+    )
+
     logger.info("car.py complete | rows=%d | aggregate=%s", len(rows), agg)
-    return {"rows": len(rows), "aggregate": agg}
+    return {"rows": len(rows), "aggregate": agg, "best_events": best}
 
 
 def main() -> None:

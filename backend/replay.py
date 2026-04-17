@@ -55,6 +55,8 @@ from features.regime import get_shock_threshold
 from features.s_surprise import compute_s_surprise
 from nlp.entity_filter import filter_for_entity
 from nlp.finbert import score_text
+# entity_detector imported lazily inside _evaluate_article to avoid
+# loading TF-IDF vocab on fixture mode (which never needs it).
 
 logging.basicConfig(
     level=logging.INFO,
@@ -111,6 +113,19 @@ def _parse_args() -> argparse.Namespace:
              "Also writes outputs/backtest/fixture_market.parquet for "
              "downstream car.py / charts.py --fixture consumption.",
     )
+    p.add_argument(
+        "--source", choices=["fixture", "gdelt", "benzinga"], default="fixture",
+        help="Article corpus source. 'fixture' uses synthetic data (offline). "
+             "'gdelt' and 'benzinga' load from MongoDB (requires running stack). "
+             "Default: fixture. Note: --fixture flag takes precedence over this.",
+    )
+    p.add_argument(
+        "--entity-layers", dest="entity_layers", default="alias,tfidf,finbert",
+        help="Comma-separated entity detection layers to activate. "
+             "Options: alias, tfidf, finbert. "
+             "Default: alias,tfidf,finbert (full hybrid). "
+             "CLAUDE.md rule 17: document active layers in every result.",
+    )
     return p.parse_args()
 
 
@@ -161,6 +176,7 @@ async def _evaluate_article(
     accumulator: dict[str, pd.Series],
     threshold_override: Optional[float],
     vix_provider: Optional[VixProvider] = None,
+    entity_detector=None,  # Optional[EntityDetector] — passed when --source gdelt/benzinga
 ) -> Optional[dict]:
     """
     Score a single article and return the result row, or None if the
@@ -198,9 +214,27 @@ async def _evaluate_article(
     entity_name = ASSET_TO_ENTITY[asset]
 
     precomputed = article.get("raw_score")
+    entity_matched_layer: Optional[str] = None
+    text_source: Optional[str] = None
+
     if precomputed is not None:
         raw_score = float(precomputed)
+    elif entity_detector is not None:
+        # Use three-layer hybrid EntityDetector (gdelt / benzinga source).
+        # CLAUDE.md rule 1: sentiment extracted relative to entity name, never ticker broadly.
+        text_to_score, ts_label = entity_detector.extract_relevant_text(article)
+        if text_to_score is None:
+            return None
+        text_source = ts_label
+        # is_relevant already called inside extract_relevant_text; get matched layer
+        _, entity_matched_layer = entity_detector.is_relevant(text_to_score)
+
+        result = score_text(text_to_score)
+        if result is None:
+            return None
+        raw_score = float(result.score)
     else:
+        # Fixture mode / legacy path: static entity map + entity_filter.py
         text = filter_for_entity(_article_text(article), entity_name)
         if text is None:
             return None
@@ -231,7 +265,7 @@ async def _evaluate_article(
         [history, pd.Series([raw_score], index=[pd.Timestamp(t)])]
     )
 
-    return {
+    row: dict = {
         "ts": t.isoformat(),
         "asset_symbol": asset,
         "raw_score": raw_score,
@@ -241,6 +275,12 @@ async def _evaluate_article(
         "vix_at_ts": vix,
         "source_url": source_url,
     }
+    # CLAUDE.md rule 17: always document entity detection layer and text source.
+    if entity_matched_layer is not None:
+        row["entity_matched_layer"] = entity_matched_layer
+    if text_source is not None:
+        row["text_source"] = text_source
+    return row
 
 
 def _append_jsonl(path: Path, row: dict) -> None:
@@ -261,6 +301,7 @@ async def run_replay(
     warmup_days: int,
     articles: Optional[list[dict]] = None,
     vix_provider: Optional[VixProvider] = None,
+    entity_layers: Optional[str] = None,  # e.g. "alias,tfidf,finbert"
 ) -> dict:
     """
     Execute the full chronological replay.
@@ -294,17 +335,30 @@ async def run_replay(
     else:
         logger.info("using %d in-memory articles (fixture mode)", len(articles))
 
+    # Build per-asset EntityDetectors when using gdelt/benzinga source.
+    # CLAUDE.md rule 17: active layers must be documented in result rows.
+    detectors: dict[str, object] = {}
+    if entity_layers is not None:
+        from nlp.entity_detector import EntityDetector
+        layer_list = [l.strip() for l in entity_layers.split(",")]
+        logger.info("entity detection layers: %s", layer_list)
+        for asset in assets:
+            detectors[asset] = EntityDetector(asset, layers=layer_list)
+
     accumulator: dict[str, pd.Series] = {}
     processed = 0
     fired = 0
     per_asset_fired: dict[str, int] = {a: 0 for a in assets}
 
     for article in articles:
+        asset_sym = article.get("asset_symbol")
+        detector = detectors.get(asset_sym) if detectors else None
         row = await _evaluate_article(
             article=article,
             accumulator=accumulator,
             threshold_override=threshold_override,
             vix_provider=vix_provider,
+            entity_detector=detector,
         )
         if row is None:
             continue
@@ -381,7 +435,10 @@ def main() -> None:
     args = _parse_args()
     output_dir = Path(args.output)
 
-    if args.fixture:
+    # --fixture flag takes precedence over --source
+    use_fixture = args.fixture or args.source == "fixture"
+
+    if use_fixture:
         asyncio.run(
             _run_fixture_replay(
                 output_dir=output_dir,
@@ -392,6 +449,10 @@ def main() -> None:
 
     assets, from_dt, to_dt = _resolve_args(args)
 
+    # For gdelt/benzinga sources, activate entity detection layers.
+    # CLAUDE.md rule 17: active layers documented in every result row.
+    entity_layers = args.entity_layers if args.source in ("gdelt", "benzinga") else None
+
     asyncio.run(
         run_replay(
             assets=assets,
@@ -400,6 +461,7 @@ def main() -> None:
             output_dir=output_dir,
             threshold_override=args.threshold,
             warmup_days=args.warmup_days,
+            entity_layers=entity_layers,
         )
     )
 

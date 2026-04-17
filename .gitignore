@@ -54,3 +54,17 @@ outputs/backtest/*.parquet
 outputs/backtest/chart_GM_202402*.png
 outputs/backtest/chart_GM_202403*.png
 outputs/backtest/chart_GM_202404*.png
+
+# Run logs — ephemeral, regenerated each run
+outputs/logs/
+
+# Corpus runtime state — SQLite dedup store + checkpoints (large / ephemeral)
+data/corpus/seen_urls.db
+data/corpus/seen_urls.db-shm
+data/corpus/seen_urls.db-wal
+data/corpus/gkg_checkpoint.jsonl
+data/corpus/gdelt_export_checkpoint.json
+data/corpus/finnhub_checkpoint.json
+
+# Claude Code backend tool state
+backend/.claude/

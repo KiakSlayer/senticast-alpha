@@ -1,0 +1,378 @@
+"""
+backtest/granger.py — Granger causality test for sentiment → price.
+
+Tests whether lagged Z-scores Granger-cause forward returns, across:
+  7 assets × 3 intervals × 3 lags = 63 tests
+
+Bonferroni correction:
+  adjusted_alpha = 0.05 / 63 = 0.00079
+  Both raw and corrected p-values reported. (CLAUDE.md rule 18)
+
+ADF stationarity:
+  Both Z-score series and return series are tested for stationarity.
+  Non-stationary series (ADF p > 0.05) are first-differenced.
+  Differencing is documented per-result ("differenced": true).
+
+CLAUDE.md rule 9: rolling Z-score uses only past data (guaranteed by replay.py).
+CLAUDE.md rule 18: multiple testing correction is mandatory.
+
+Usage:
+    python -m backtest.granger
+    python -m backtest.granger --intervals 1h 4h 1d --lags 1 2 4 --assets GM F STLA
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import math
+import os
+import random
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# ── Reproducibility ─────────────────────────────────────────────────────
+random.seed(42)
+np.random.seed(42)
+
+logger = logging.getLogger("backtest.granger")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+DEFAULT_ASSETS    = ["GM", "F", "STLA", "BTC", "ETH", "GLD", "SLV"]
+DEFAULT_INTERVALS = ["1h", "4h", "1d"]
+DEFAULT_LAGS      = [1, 2, 4]
+
+# Bonferroni denominator = 7 assets × 3 intervals × 3 lags = 63
+N_TESTS_TOTAL  = len(DEFAULT_ASSETS) * len(DEFAULT_INTERVALS) * len(DEFAULT_LAGS)
+ADJUSTED_ALPHA = 0.05 / N_TESTS_TOTAL  # 0.00079
+
+INTERVAL_HOURS: dict[str, int] = {"1h": 1, "4h": 4, "1d": 24}
+
+
+# ── Load Z-score series from replay output ──────────────────────────────
+
+def _load_z_series(
+    events_path: Path,
+    asset: str,
+    interval: str,
+) -> dict[datetime, float]:
+    """
+    Build a time-bucketed Z-score series from backtest_events.jsonl.
+    Each bucket = one bar interval. Last-known-value within each bucket.
+
+    Returns {bucket_timestamp: z_score} sorted by timestamp.
+    """
+    interval_hours = INTERVAL_HOURS.get(interval, 1)
+
+    events: list[dict] = []
+    with events_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            if row.get("asset_symbol") == asset and row.get("z_score") is not None:
+                ts = datetime.fromisoformat(row["ts"])
+                if ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=timezone.utc)
+                events.append({"ts": ts, "z": float(row["z_score"])})
+
+    if not events:
+        return {}
+
+    events.sort(key=lambda e: e["ts"])
+    min_ts = events[0]["ts"].replace(minute=0, second=0, microsecond=0)
+    max_ts = events[-1]["ts"].replace(minute=0, second=0, microsecond=0)
+
+    # Bucket by interval
+    out: dict[datetime, float] = {}
+    cur = min_ts
+    while cur <= max_ts:
+        next_cur = cur + timedelta(hours=interval_hours)
+        bucket_events = [e for e in events if cur <= e["ts"] < next_cur]
+        if bucket_events:
+            out[cur] = bucket_events[-1]["z"]  # last-known in bucket
+        cur = next_cur
+
+    return out
+
+
+# ── Load return series from Parquet cache ────────────────────────────────
+
+def _load_return_series(
+    asset: str,
+    interval: str,
+    from_ts: datetime,
+    to_ts: datetime,
+) -> dict[datetime, float]:
+    """
+    Load close-to-close log returns from local Parquet cache.
+    Falls back to TimescaleDB if Parquet not available.
+
+    Returns {bar_timestamp: log_return}.
+    """
+    from pathlib import Path as _Path
+    import pandas as pd
+
+    parquet_path = _Path("data/prices") / f"{asset}_{interval}.parquet"
+    if parquet_path.exists():
+        df = pd.read_parquet(parquet_path, engine="pyarrow")
+        if df.index.tz is None:
+            df.index = df.index.tz_localize("UTC")
+        else:
+            df.index = df.index.tz_convert("UTC")
+        mask = (df.index >= from_ts) & (df.index <= to_ts)
+        df = df[mask].sort_index()
+    else:
+        logger.warning("Parquet not found for %s@%s — cannot compute returns", asset, interval)
+        return {}
+
+    if df.empty or "close" not in df.columns:
+        return {}
+
+    closes = df["close"].dropna()
+    out: dict[datetime, float] = {}
+    prev_close: Optional[float] = None
+    for ts, close in closes.items():
+        close = float(close)
+        if prev_close is not None and prev_close > 0 and close > 0:
+            out[ts.to_pydatetime()] = math.log(close / prev_close)
+        prev_close = close
+
+    return out
+
+
+# ── ADF stationarity test ────────────────────────────────────────────────
+
+def _is_stationary(series: list[float]) -> tuple[bool, float]:
+    """
+    ADF test for stationarity.
+    Returns (is_stationary, p_value).
+    is_stationary=True if ADF p < 0.05.
+    """
+    try:
+        from statsmodels.tsa.stattools import adfuller
+        result = adfuller(series, autolag="AIC")
+        p_value = float(result[1])
+        return p_value < 0.05, p_value
+    except Exception as exc:
+        logger.warning("ADF test failed: %s", exc)
+        return True, 0.0  # assume stationary on failure
+
+
+def _first_diff(series: list[float]) -> list[float]:
+    return [series[i] - series[i - 1] for i in range(1, len(series))]
+
+
+# ── Granger test for one (asset, interval, lag) combination ─────────────
+
+def _granger_one(
+    z_series: list[float],
+    r_series: list[float],
+    lag: int,
+    asset: str,
+    interval: str,
+) -> dict:
+    """
+    Run Granger SSR F-test: does z_series Granger-cause r_series at `lag`?
+
+    Returns a result row dict with f_stat, p_raw, p_corrected, significant,
+    differenced, n_obs.
+
+    CLAUDE.md rule 18: both raw and corrected p-values reported.
+    """
+    from statsmodels.tsa.stattools import grangercausalitytests
+
+    differenced = False
+
+    # Stationarity checks
+    stat_z, _ = _is_stationary(z_series)
+    stat_r, _ = _is_stationary(r_series)
+
+    if not stat_z:
+        z_series = _first_diff(z_series)
+        differenced = True
+        logger.info("[%s@%s lag%d] Z-series non-stationary — first-differenced", asset, interval, lag)
+
+    if not stat_r:
+        r_series = _first_diff(r_series)
+        differenced = True
+        logger.info("[%s@%s lag%d] Return series non-stationary — first-differenced", asset, interval, lag)
+
+    # Align lengths after differencing
+    n = min(len(z_series), len(r_series))
+    if n < lag + 5:
+        logger.warning("[%s@%s lag%d] too few obs after alignment (n=%d) — skipping", asset, interval, lag, n)
+        return {
+            "asset": asset, "interval": interval, "lag": lag,
+            "f_stat": None, "p_raw": None, "p_corrected": None,
+            "significant": False, "differenced": differenced, "n_obs": n,
+        }
+
+    z_arr = z_series[-n:]
+    r_arr = r_series[-n:]
+
+    # statsmodels grangercausalitytests expects [y, x] where x → y
+    # We test: does z (x) Granger-cause r (y)?
+    data = list(zip(r_arr, z_arr))
+
+    try:
+        results = grangercausalitytests(data, maxlag=lag, verbose=False)
+        # Extract SSR F-test p-value for the requested lag
+        f_stat = float(results[lag][0]["ssr_ftest"][0])
+        p_raw  = float(results[lag][0]["ssr_ftest"][1])
+    except Exception as exc:
+        logger.warning("[%s@%s lag%d] Granger test failed: %s", asset, interval, lag, exc)
+        return {
+            "asset": asset, "interval": interval, "lag": lag,
+            "f_stat": None, "p_raw": None, "p_corrected": None,
+            "significant": False, "differenced": differenced, "n_obs": n,
+        }
+
+    # Bonferroni correction
+    p_corrected = min(1.0, p_raw * N_TESTS_TOTAL)
+    significant = p_corrected < ADJUSTED_ALPHA
+
+    logger.info(
+        "[%s@%s lag%d] F=%.3f p_raw=%.4f p_corr=%.4f significant=%s differenced=%s n=%d",
+        asset, interval, lag, f_stat, p_raw, p_corrected, significant, differenced, n,
+    )
+
+    return {
+        "asset": asset,
+        "interval": interval,
+        "lag": lag,
+        "f_stat": f_stat,
+        "p_raw": p_raw,
+        "p_corrected": p_corrected,
+        "significant": significant,
+        "differenced": differenced,
+        "n_obs": n,
+    }
+
+
+# ── Main Granger runner ──────────────────────────────────────────────────
+
+def run_granger(
+    *,
+    events_path: Path,
+    output_path: Path,
+    assets: list[str],
+    intervals: list[str],
+    lags: list[int],
+) -> dict:
+    """
+    Run Granger causality tests for all (asset, interval, lag) combinations.
+
+    Bonferroni correction applied across all combinations.
+    Writes granger_results.json.
+
+    CLAUDE.md rule 18: n_tests and adjusted_alpha documented in output.
+    """
+    # Recompute Bonferroni for the actual test set (may differ from default)
+    n_tests = len(assets) * len(intervals) * len(lags)
+    adjusted_alpha = 0.05 / n_tests
+
+    logger.info(
+        "granger.py | assets=%s intervals=%s lags=%s n_tests=%d adjusted_alpha=%.6f",
+        assets, intervals, lags, n_tests, adjusted_alpha,
+    )
+
+    from_ts = datetime(2023, 1, 1, tzinfo=timezone.utc)
+    to_ts   = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+    results: list[dict] = []
+
+    for asset in assets:
+        for interval in intervals:
+            z_buckets = _load_z_series(events_path, asset, interval)
+            r_buckets = _load_return_series(asset, interval, from_ts, to_ts)
+
+            if not z_buckets or not r_buckets:
+                logger.warning("skipping %s@%s — missing z or return series", asset, interval)
+                continue
+
+            # Align on common timestamps
+            common_ts = sorted(set(z_buckets) & set(r_buckets))
+            if len(common_ts) < 20:
+                logger.warning(
+                    "too few common timestamps for %s@%s (n=%d) — skipping",
+                    asset, interval, len(common_ts),
+                )
+                continue
+
+            z_series = [z_buckets[ts] for ts in common_ts]
+            r_series = [r_buckets[ts] for ts in common_ts]
+
+            for lag in lags:
+                row = _granger_one(z_series, r_series, lag, asset, interval)
+                # Recompute p_corrected with actual n_tests (caller may differ from default)
+                if row["p_raw"] is not None:
+                    row["p_corrected"] = min(1.0, row["p_raw"] * n_tests)
+                    row["significant"] = row["p_corrected"] < adjusted_alpha
+                results.append(row)
+
+    out = {
+        "bonferroni_n_tests": n_tests,
+        "bonferroni_adjusted_alpha": adjusted_alpha,
+        "bonferroni_formula": "adjusted_alpha = 0.05 / (n_assets × n_intervals × n_lags)",
+        "assets": assets,
+        "intervals": intervals,
+        "lags": lags,
+        "results": results,
+    }
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
+
+    sig_count = sum(1 for r in results if r.get("significant"))
+    logger.info(
+        "granger.py complete | total_tests=%d significant=%d adjusted_alpha=%.6f",
+        len(results), sig_count, adjusted_alpha,
+    )
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="backtest.granger")
+    parser.add_argument(
+        "--assets", nargs="+", default=DEFAULT_ASSETS,
+        help="Asset symbols (default: GM F STLA BTC ETH GLD SLV).",
+    )
+    parser.add_argument(
+        "--intervals", nargs="+", default=DEFAULT_INTERVALS,
+        choices=["1h", "4h", "1d"],
+        help="Price resolutions (default: 1h 4h 1d).",
+    )
+    parser.add_argument(
+        "--lags", nargs="+", type=int, default=DEFAULT_LAGS,
+        help="Lag values to test (default: 1 2 4).",
+    )
+    parser.add_argument(
+        "--events", default="outputs/backtest/backtest_events.jsonl",
+        help="Path to backtest_events.jsonl from replay.py.",
+    )
+    parser.add_argument(
+        "--output", default="outputs/backtest/granger_results.json",
+        help="Output path for granger_results.json.",
+    )
+    args = parser.parse_args()
+
+    run_granger(
+        events_path=Path(args.events),
+        output_path=Path(args.output),
+        assets=args.assets,
+        intervals=args.intervals,
+        lags=args.lags,
+    )
+
+
+if __name__ == "__main__":
+    main()

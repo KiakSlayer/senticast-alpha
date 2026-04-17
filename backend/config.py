@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     finbert_confidence_threshold: float = 0.55  # discard below this
     spacy_model: str = "en_core_web_sm"
 
+    # ── Backtest / Entity detection ────────────────────────────────────────
+    # Comma-separated layer list for EntityDetector (backtest/nlp).
+    # Controls the three-layer hybrid NER: alias, tfidf, finbert.
+    # Override via ENTITY_DETECTOR_LAYERS env var.
+    entity_detector_layers: str = "alias,tfidf,finbert"
+
     # ── Dispatcher ─────────────────────────────────────────────────────────
     # MUST stay False until the E2E dry-run (synthetic shock → signed POST →
     # subscriber receipt) passes. Never set True in code — only via env var.
@@ -28,7 +34,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
 
-    model_config = {"env_file": "../.env", "case_sensitive": False}
+    model_config = {"env_file": [".env", "../.env"], "case_sensitive": False, "extra": "ignore"}
 
 
 @lru_cache
