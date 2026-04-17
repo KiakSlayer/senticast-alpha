@@ -74,9 +74,15 @@ the scoring engine. The platform is the consumer delivery layer on top.
 ### 3.1 Objective
 
 Refactor Phase 0 notebook logic into production Python modules. Stand up the
-NLP pipeline as a FastAPI service. Connect paid data vendors. Ship the outbound
-webhook dispatcher. Get scores writing to TimescaleDB and signed POSTs reaching
-subscribers.
+NLP pipeline as a FastAPI service. Connect paid data vendors. Build the
+outbound webhook dispatcher. Get scores writing to TimescaleDB and signed
+POSTs reaching subscribers.
+
+**Priority pivot 2026-04-17**: dispatcher infrastructure is built and
+parked under `DISPATCH_ENABLED=False`. Priority is now real-corpus
+backtest validation — proving the signal has predictive power on the
+22.9M-article GDELT corpus before enabling live dispatch. Public
+deployment follows backtest validation.
 
 No Next.js dashboard. No Kafka. No social ingestion yet. Those are Phase 2–3.
 
@@ -166,10 +172,13 @@ to each subscriber URL
 | API responding | `/v1/assets/{symbol}/sentiment` returning scores | ✅ Done |
 | yfinance removed | Zero references in production code paths | ✅ Done |
 | GDELT removed | Zero references in production code paths | ✅ Done |
-| Outbound webhook dispatcher | Signed POST to subscriber URL on shock | 🔲 Sprint Day 3 |
-| Subscriptions API | POST/DELETE `/v1/alerts/subscribe`, delivery log | 🔲 Sprint Day 2 |
-| Public deployment | HTTPS URL, custom domain, Hetzner CX22 | 🔲 Sprint Day 2–5 |
-| Backtest retrospective | Z-vs-price chart for ≥ 1 real event | 🔲 Sprint Day 6 |
+| Outbound webhook dispatcher | Signed POST to subscriber URL on shock (`DISPATCH_ENABLED=False` guard wired) | ✅ Done (v2.1) |
+| Subscriptions API | POST/DELETE `/v1/alerts/subscribe`, delivery log | ✅ Done (v2.1) |
+| Backtest retrospective (fixture) | Z-vs-price chart for synthetic GM shock | ✅ Done (v2.1) |
+| Backtest smoke test (real corpus) | signed_CAR_1d t-stat > 3 on ≥ 3 assets over 3+ months | ✅ Done — commit `2fb2ec8`, t=10.27 on GM+F+STLA |
+| Backtest full corpus IC/Granger | ≥ 1 Bonferroni-significant cell at 0.05/63 on 7 assets × 2022-2024 | 🔲 ACTIVE (gate item for DISPATCH_ENABLED flip) |
+| Public deployment | HTTPS URL, custom domain, Hetzner CX22 | 🔲 Deferred-not-cancelled — resumes post-backtest |
+| DISPATCH_ENABLED flip | Set `True` after second E2E dry-run on live URL | 🔲 Gated behind public deployment + backtest gate |
 
 #### FinBERT gate amendment rationale (ADR — committed 2026-04-13)
 
@@ -587,11 +596,27 @@ and evaluated separately in backtest. Never treat a propagated signal as primary
 
 | Source | Purpose | Tier | Cost |
 |--------|---------|------|------|
-| GDELT 2.0 DOC API | News corpus 2023–2024 | Backtest only | Free |
+| GDELT GKG v2 (bulk + DOC API) | News corpus 2022–2024 | Backtest only | Free |
+| GDELT pre-filtered export | Additional backtest corpus | Backtest only | Free |
 | yfinance | Historical OHLCV at all resolutions | Backtest only | Free |
 | Polygon.io | Live OHLCV bars | Production only | $29/mo |
 
-GDELT: free, no API key required, rate-limited to 1 req/sec.
+**Corpus source update 2026-04-17**: Finnhub was evaluated as a backtest
+corpus source but dropped — GDELT provides adequate coverage. The current
+corpus (22.9M articles in `senticast.articles`) is loaded via two scripts:
+- `backend/backtest/parse_gkg_bulk.py` — GDELT GKG v2 streaming ETL
+  (download + in-memory filter + MongoDB bulk upsert, ~770k articles).
+- `backend/backtest/load_gdelt_export.py` — loader for pre-filtered
+  GDELT JSONL shards (~22.1M articles). Deletes each shard from disk
+  after successful checkpoint to keep disk footprint minimal.
+
+Both share the same MongoDB document schema and deduplicate on
+`(source_url, asset_symbol)` via a shared SQLite dedup store. GKG
+documents carry the GDELT V2Tone field as a pre-computed per-article
+sentiment score — used directly as `raw_score` in replay when bodies
+are not available (`replay.py --sentiment-source gdelt_tone`).
+
+GDELT: free, no API key required, rate-limited to 1 req/sec (DOC API).
 yfinance: backtesting only — never in the live pipeline (Rule 16).
 Polygon.io: live pipeline only — never in backtest (Rule 2).
 

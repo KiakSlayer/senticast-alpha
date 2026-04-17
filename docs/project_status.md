@@ -113,16 +113,25 @@ Primary failure mode: FinBERT under-calls positives on strategic/forward-looking
 CEO announcements. Out-of-distribution for PhraseBank-trained FinBERT; not
 fixable by threshold tuning. Full analysis: `outputs/finbert_eval_report.md`.
 
-**Phase 1 remaining (sprint Apr 13–24):**
+**Phase 1 remaining (priority pivot 2026-04-17):**
 1. ~~Webhook dispatcher + subscriptions model~~ — ✅ DONE (2026-04-11)
 2. ~~VIX regime gate~~ — ✅ DONE (2026-04-11)
-3. Public deployment on Hetzner CX22 + Caddy — sprint Days 2–5
-4. ~~Backtest retrospective (≥ 1 Z-vs-price chart)~~ — ✅ DONE (2026-04-11)
-5. FinBERT body-level F1 — deferred to Phase 1.1 (blocked on Benzinga bodies)
+3. ~~Backtest retrospective on synthetic fixture (≥ 1 Z-vs-price chart)~~
+   — ✅ DONE (2026-04-11)
+4. **Real-corpus backtest validation** — ACTIVE priority. Smoke test on
+   GM+F+STLA × 3 months complete (commit `2fb2ec8`, 2026-04-17): signed_CAR_1d
+   t=10.27 over 9,912 fired shocks confirms directional signal. Next:
+   full 7-asset × 2022-2024 corpus, target Bonferroni-significant Granger cell.
+5. Public deployment on Hetzner CX22 + Caddy — **deferred-not-cancelled**,
+   resumes after item 4.
+6. Static landing page — **deferred** with deployment.
+7. Flip `DISPATCH_ENABLED=True` — gated behind items 4-5 + second E2E dry-run.
+8. FinBERT body-level F1 — deferred to Phase 1.1 (blocked on Benzinga bodies).
 
-**Only 2 sprint items remain open:**
-- Hetzner CX22 deployment + Caddy + HTTPS + custom domain
-- Static landing page (hero, how-it-works, sample payload, beta signup)
+**Priority items open:**
+- Real-corpus backtest (full 7-asset × 2022-2024 run)
+- Hetzner CX22 deployment (resumes post-backtest)
+- Static landing page (with deployment)
 
 ---
 
@@ -292,6 +301,22 @@ PoC vendors. Validate FinBERT quality. Deploy publicly on Hetzner CX22.
 
 ## Known Constraints (Phase 1 Backtest)
 
+- **Corpus source update 2026-04-17**: Finnhub trial cancelled. Corpus is
+  now GDELT-only, loaded via two complementary scripts:
+  - `backend/backtest/parse_gkg_bulk.py` — streaming GDELT GKG v2 ETL
+    (~770k articles already in MongoDB from earlier runs).
+  - `backend/backtest/load_gdelt_export.py` — loader for pre-filtered
+    GDELT JSONL shards (~22.1M articles loaded 2026-04-17). Deletes each
+    shard from disk after successful bulk upsert to keep disk usage low.
+  ~1k legacy Finnhub-tagged articles remain in MongoDB for reference but
+  are excluded from analysis by corpus-source filters. The Finnhub
+  ingestor itself (`fetch_finnhub_corpus.py`) was deleted.
+- **GKG articles have no headline/body text** — only metadata (persons,
+  orgs, themes, V2Tone). `replay.py` gained a `--sentiment-source
+  gdelt_tone` flag that uses the V2Tone field directly as `raw_score`,
+  bypassing FinBERT. Entity grounding is baked into corpus selection
+  (person/org substring filters in `ASSET_FILTERS`). FinBERT pass
+  requires body extraction (newspaper4k) and is deferred to Phase 1.1.
 - Sub-hourly bars (5min, 15min, 30min) limited to ~60 days from pull date
   (yfinance constraint). Used for price discovery curves on recent events only.
   Full IC/Granger analysis uses 1h+ bars only.

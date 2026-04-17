@@ -31,18 +31,33 @@ intelligence platform.** The Alpha signal engine (S_surprise, W_t, shock
 detection, CEO NLP) becomes the scoring engine powering the platform.
 The old Streamlit MVP target is dropped. The platform is now the target.
 
-**Phase 1 is 85% complete. The active sprint runs Apr 13–24 2026.**
+**Phase 1 is 90% complete. Priority pivot on 2026-04-17: prove the signal
+is statistically valuable on the real corpus before shipping production.**
 
-Six items remain. In priority order:
+Already shipped (v2.1, Apr 11) — dispatcher + subscriptions + VIX gate are
+code-complete with `DISPATCH_ENABLED=False` guard in place. Not flipped to
+live until the backtest validates the signal.
 
-1. DB migration — `subscriptions`, `shock_deliveries`, `failed_deliveries` tables
-2. `POST/DELETE /v1/alerts/subscribe` + delivery log endpoint
-3. `backend/workers/dispatch_tasks.py` — Celery dispatcher + HMAC-SHA256 + retry policy
-4. Hook dispatcher into `shock_detector.py` + `DISPATCH_ENABLED` guard + VIX regime gate
-5. Public deployment — Hetzner CX22 + Caddy + HTTPS + custom domain
-6. Backtest replay CLI + ≥ 1 Z-vs-price chart for a real historical event
+Five items remain. In priority order:
 
-**Items 1–3 are the critical path. Without the dispatcher there is no product.**
+1. **Real-corpus backtest validation** — run `replay.py` → `ic.py` →
+   `granger.py` → `car.py` → `generate_submission.py` against the 22.9M
+   GDELT article corpus for the 7-asset universe. Produce a submission
+   figure bundle with Bonferroni-corrected IC / Granger tables + an
+   aggregate signed-CAR chart. **Smoke test on 3 equities × 3 months
+   complete (commit `2fb2ec8`)** — signed_CAR_1d t-stat=10.27 on 9,912
+   fired shocks confirms the pipeline produces a directional signal.
+2. **Full 7-asset corpus run** — expand to GM + F + STLA + BTC + ETH +
+   GLD + SLV across 2022-2024. Target: at least one (asset × interval ×
+   lag) cell surviving the Bonferroni correction at 0.05/63 = 0.00079.
+3. **Hetzner CX22 deployment + Caddy + HTTPS** — *deferred-not-cancelled*,
+   resumes after backtest validates.
+4. **Static landing page** — *deferred* with deployment.
+5. **Flip `DISPATCH_ENABLED=True`** — gated behind steps 1-3, then a
+   second E2E dry-run on the live public URL.
+
+**Items 1-2 are the critical path. Without real-corpus validation there
+is no credible claim that the dispatched shocks carry a tradeable signal.**
 
 ---
 
