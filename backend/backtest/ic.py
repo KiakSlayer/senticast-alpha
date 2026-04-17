@@ -206,10 +206,16 @@ async def _compute_ic(
     interval: str,
     n_assets: int,
     n_intervals: int,
+    n_lags: int = 1,
 ) -> dict:
     """
     Compute Spearman IC for one asset at one resolution.
     Returns a result dict with IC, CI, t-stat, Bonferroni p, suspicious flag.
+
+    Bonferroni denominator n_assets × n_intervals × n_lags matches rule 18
+    and granger.py so the two reports use the same corrected alpha.
+    IC itself is not lag-indexed, but the unified denominator prevents the
+    two tables from disagreeing on which cells are Bonferroni-significant.
     """
     interval_hours = INTERVAL_HOURS[interval]
     z_by_h = _build_hourly_z(events, asset, from_h, to_h)
@@ -258,8 +264,8 @@ async def _compute_ic(
     else:
         p_raw = float("nan")
 
-    # Bonferroni correction: n_tests = n_assets × n_intervals
-    n_tests = n_assets * n_intervals
+    # Bonferroni correction: n_tests = n_assets × n_intervals × n_lags (rule 18)
+    n_tests = n_assets * n_intervals * n_lags
     adjusted_alpha = 0.05 / n_tests
     p_corrected = min(1.0, p_raw * n_tests) if not math.isnan(p_raw) else float("nan")
 
@@ -307,13 +313,15 @@ async def run_ic(
     events_path: Path,
     output_path: Path,
     intervals: list[str] | None = None,
+    n_lags: int = 3,
 ) -> dict:
     """
     Compute multi-resolution IC across all assets and intervals.
     Writes ic_results.json. Returns the results dict.
 
-    Bonferroni correction applied across n_assets × n_intervals tests.
-    CLAUDE.md rule 18: both raw and corrected p-values reported.
+    Bonferroni correction applied across n_assets × n_intervals × n_lags
+    so the denominator matches granger.py (CLAUDE.md rule 18). Default
+    n_lags=3 mirrors granger's default lag set [1, 2, 4].
     """
     if intervals is None:
         intervals = ["1h", "4h", "1d"]
@@ -332,17 +340,21 @@ async def run_ic(
 
     n_assets    = len(assets)
     n_intervals = len(intervals)
-    n_tests     = n_assets * n_intervals
+    n_tests     = n_assets * n_intervals * n_lags
     adjusted_alpha = 0.05 / n_tests
 
     logger.info(
-        "ic.py | assets=%s intervals=%s n_tests=%d adjusted_alpha=%.6f",
-        assets, intervals, n_tests, adjusted_alpha,
+        "ic.py | assets=%s intervals=%s n_lags=%d n_tests=%d adjusted_alpha=%.6f",
+        assets, intervals, n_lags, n_tests, adjusted_alpha,
     )
 
     result: dict = {
         "bonferroni_n_tests": n_tests,
         "bonferroni_adjusted_alpha": adjusted_alpha,
+        "bonferroni_formula": "adjusted_alpha = 0.05 / (n_assets × n_intervals × n_lags)",
+        "n_assets": n_assets,
+        "n_intervals": n_intervals,
+        "n_lags": n_lags,
     }
 
     any_suspicious = False
@@ -356,7 +368,8 @@ async def run_ic(
 
         for asset in assets:
             asset_result = await _compute_ic(
-                events, asset, from_h, to_h, interval, n_assets, n_intervals
+                events, asset, from_h, to_h, interval,
+                n_assets, n_intervals, n_lags,
             )
             interval_results[asset] = asset_result
             if asset_result.get("ic") is not None:
@@ -415,12 +428,18 @@ def main() -> None:
         "--output", default="outputs/backtest/ic_results.json",
         help="Output path for ic_results.json.",
     )
+    parser.add_argument(
+        "--n-lags", type=int, default=3,
+        help="Lag count for Bonferroni denominator — must match granger.py "
+             "(default: 3, matching granger's [1, 2, 4] lag set). Rule 18.",
+    )
     args = parser.parse_args()
     asyncio.run(
         run_ic(
             events_path=Path(args.events),
             output_path=Path(args.output),
             intervals=args.intervals,
+            n_lags=args.n_lags,
         )
     )
 

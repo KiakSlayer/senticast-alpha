@@ -413,3 +413,178 @@ def test_ablation_three_runs():
         f"Full hybrid captured {count_full} but alias-only captured {count_alias}. "
         "CLAUDE.md rule 17 violated: adding layers must not reduce recall vs alias."
     )
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 13. IC Bonferroni denominator must include n_lags (rule 18)
+# ──────────────────────────────────────────────────────────────────────────
+
+def test_ic_bonferroni_includes_lags(tmp_path):
+    """
+    ic.py Bonferroni denominator must be n_assets × n_intervals × n_lags so the
+    correction matches granger.py and CLAUDE.md rule 18.
+    """
+    import asyncio
+    from backtest.ic import run_ic
+
+    # Minimal synthetic events file — 2 assets, 30 events each
+    events_path = tmp_path / "events.jsonl"
+    out_path    = tmp_path / "ic.json"
+
+    lines = []
+    base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    for asset in ["GM", "F"]:
+        for i in range(30):
+            ts = base + timedelta(hours=i)
+            lines.append(json.dumps({
+                "ts": ts.isoformat(),
+                "asset_symbol": asset,
+                "z_score": 0.1 * i,
+                "text_source": "headline",
+            }))
+    events_path.write_text("\n".join(lines), encoding="utf-8")
+
+    # Patch forward-returns so the test doesn't need TimescaleDB
+    async def _fake_fr(asset, from_dt, to_dt, interval_hours):
+        out = {}
+        for i in range(30):
+            out[base + timedelta(hours=i)] = 0.001 * i
+        return out
+
+    with patch("backtest.ic._forward_returns", new=_fake_fr):
+        result = asyncio.run(run_ic(
+            events_path=events_path,
+            output_path=out_path,
+            intervals=["1h", "4h", "1d"],
+            n_lags=3,
+        ))
+
+    # 2 assets × 3 intervals × 3 lags = 18, not 6
+    assert result["bonferroni_n_tests"] == 2 * 3 * 3, (
+        f"Expected n_tests=18 (2×3×3), got {result['bonferroni_n_tests']}. "
+        "Rule 18 violated — ic.py must include n_lags in the Bonferroni denominator."
+    )
+    assert result["n_lags"] == 3
+    # Header fields round-trip into the JSON output
+    assert json.loads(out_path.read_text())["bonferroni_n_tests"] == 18
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 14. granger.py accepts custom date range (no hardcoded 2023-2024)
+# ──────────────────────────────────────────────────────────────────────────
+
+def test_granger_accepts_custom_date_range(tmp_path):
+    """
+    run_granger must use caller-supplied from_ts/to_ts when provided, and
+    derive the window from the events file otherwise. The previous hardcoded
+    2023-2024 range silently produced empty return series for other windows.
+    """
+    from backtest.granger import run_granger
+
+    events_path = tmp_path / "events.jsonl"
+    out_path    = tmp_path / "granger.json"
+    # Events span 2025 — outside the old hardcoded 2023-2024 window.
+    base = datetime(2025, 6, 1, tzinfo=timezone.utc)
+    lines = []
+    for i in range(50):
+        ts = base + timedelta(hours=i)
+        lines.append(json.dumps({
+            "ts": ts.isoformat(),
+            "asset_symbol": "GM",
+            "z_score": 0.05 * (i - 25),
+        }))
+    events_path.write_text("\n".join(lines), encoding="utf-8")
+
+    # Fake return series keyed on the same timestamps — bypass the Parquet
+    # loader that the hardcoded dates used to break.
+    fake_returns = {base + timedelta(hours=i): 0.001 * i for i in range(50)}
+
+    captured_windows: list[tuple[datetime, datetime]] = []
+
+    def _fake_load_returns(asset, interval, from_ts, to_ts):
+        captured_windows.append((from_ts, to_ts))
+        return fake_returns
+
+    with patch("backtest.granger._load_return_series", side_effect=_fake_load_returns):
+        # Case 1: explicit window
+        run_granger(
+            events_path=events_path,
+            output_path=out_path,
+            assets=["GM"],
+            intervals=["1h"],
+            lags=[1],
+            from_ts=datetime(2025, 1, 1, tzinfo=timezone.utc),
+            to_ts=datetime(2025, 12, 31, tzinfo=timezone.utc),
+        )
+        assert captured_windows[-1][0].year == 2025
+        assert captured_windows[-1][1].year == 2025
+
+        # Case 2: derived from events (no from/to args)
+        run_granger(
+            events_path=events_path,
+            output_path=out_path,
+            assets=["GM"],
+            intervals=["1h"],
+            lags=[1],
+        )
+        derived_from, derived_to = captured_windows[-1]
+        assert derived_from.year == 2025, (
+            f"Derived from_ts year {derived_from.year} should match event span 2025"
+        )
+        assert derived_to.year == 2025
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 15. granger.py differencing preserves temporal alignment
+# ──────────────────────────────────────────────────────────────────────────
+
+def test_granger_differencing_preserves_alignment(tmp_path):
+    """
+    When only one of (z, r) is non-stationary, the other must be trimmed from
+    the FRONT (not tail-sliced) so element-wise pairing stays on the same
+    bucket.  The previous tail-slice logic silently shifted the lag pairing
+    by one bucket.
+    """
+    from backtest.granger import _granger_one
+
+    # Synthetic series: 40 observations.
+    # Z is non-stationary (random walk) so it will be first-differenced.
+    # R is stationary (white noise) so it will NOT be differenced.
+    import random
+    random.seed(42)
+    z_raw = [0.0]
+    for _ in range(39):
+        z_raw.append(z_raw[-1] + random.uniform(-1, 1))          # random walk → non-stationary
+    r_raw = [random.uniform(-0.01, 0.01) for _ in range(40)]      # noise → stationary
+
+    # Capture the series lengths that reach grangercausalitytests.
+    captured: list[tuple[list[float], list[float]]] = []
+
+    def _fake_gc(data, maxlag, verbose):
+        zs = [row[1] for row in data]
+        rs = [row[0] for row in data]
+        captured.append((zs, rs))
+        return {maxlag: [{"ssr_ftest": (1.0, 0.5)}]}
+
+    with patch("statsmodels.tsa.stattools.grangercausalitytests", side_effect=_fake_gc):
+        _granger_one(
+            z_series=list(z_raw),
+            r_series=list(r_raw),
+            lag=1,
+            asset="GM",
+            interval="1h",
+        )
+
+    assert captured, "grangercausalitytests was not called"
+    zs, rs = captured[-1]
+    # After first-differencing Z: len(z) = 39.
+    # R must have been trimmed from the front, so len(r) = 39 as well
+    # and r[0] corresponds to r_raw[1] (not r_raw[0]).
+    assert len(zs) == len(rs), f"Length mismatch after differencing: z={len(zs)}, r={len(rs)}"
+    assert len(zs) == 39, f"Expected differenced length 39, got {len(zs)}"
+    # r[0] after the fix should equal the ORIGINAL r_raw[1], proving we
+    # trimmed the front (oldest) element rather than tail-slicing.
+    assert rs[0] == pytest.approx(r_raw[1]), (
+        f"r[0]={rs[0]} does not match r_raw[1]={r_raw[1]} — "
+        "differencing trimmed the wrong end of r_series, breaking lag alignment."
+    )

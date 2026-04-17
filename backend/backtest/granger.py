@@ -196,17 +196,30 @@ def _granger_one(
     stat_z, _ = _is_stationary(z_series)
     stat_r, _ = _is_stationary(r_series)
 
+    # First-differencing drops the first element of the differenced series.
+    # To preserve temporal pairing with the OTHER series, trim the front of
+    # the non-differenced one by the same amount.  Tail-slicing both with
+    # [-n:] was a silent bug: it kept the newest n rows from each, which
+    # left r_series[0] paired with z_series[0] but those now referred to
+    # DIFFERENT buckets because only one side had been shifted.
     if not stat_z:
         z_series = _first_diff(z_series)
+        if stat_r:
+            # Z differenced, R not — drop R's oldest element to realign.
+            r_series = r_series[1:]
         differenced = True
         logger.info("[%s@%s lag%d] Z-series non-stationary — first-differenced", asset, interval, lag)
 
     if not stat_r:
         r_series = _first_diff(r_series)
+        if stat_z:
+            # R differenced, Z not — drop Z's oldest element to realign.
+            # (The `not stat_z` branch above already handled the both-differenced case.)
+            z_series = z_series[1:]
         differenced = True
         logger.info("[%s@%s lag%d] Return series non-stationary — first-differenced", asset, interval, lag)
 
-    # Align lengths after differencing
+    # Both series now share the same starting bucket.
     n = min(len(z_series), len(r_series))
     if n < lag + 5:
         logger.warning("[%s@%s lag%d] too few obs after alignment (n=%d) — skipping", asset, interval, lag, n)
@@ -216,6 +229,8 @@ def _granger_one(
             "significant": False, "differenced": differenced, "n_obs": n,
         }
 
+    # Any residual length mismatch (shouldn't happen after realignment) is
+    # resolved by trimming from the FRONT so the most recent n rows line up.
     z_arr = z_series[-n:]
     r_arr = r_series[-n:]
 
@@ -267,6 +282,8 @@ def run_granger(
     assets: list[str],
     intervals: list[str],
     lags: list[int],
+    from_ts: Optional[datetime] = None,
+    to_ts: Optional[datetime] = None,
 ) -> dict:
     """
     Run Granger causality tests for all (asset, interval, lag) combinations.
@@ -275,6 +292,9 @@ def run_granger(
     Writes granger_results.json.
 
     CLAUDE.md rule 18: n_tests and adjusted_alpha documented in output.
+
+    from_ts / to_ts bound the return-series load. When None, they default
+    to the span of backtest_events.jsonl — no more silently-hardcoded 2023-2024.
     """
     # Recompute Bonferroni for the actual test set (may differ from default)
     n_tests = len(assets) * len(intervals) * len(lags)
@@ -285,8 +305,47 @@ def run_granger(
         assets, intervals, lags, n_tests, adjusted_alpha,
     )
 
-    from_ts = datetime(2023, 1, 1, tzinfo=timezone.utc)
-    to_ts   = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+    # Derive the return-series window from the event stream when not supplied.
+    # Silent hardcoded 2023-2024 was a correctness bug — any replay outside
+    # that range produced empty return series and skipped every asset.
+    if from_ts is None or to_ts is None:
+        _span_events: list[datetime] = []
+        with events_path.open("r", encoding="utf-8") as _f:
+            for _line in _f:
+                _line = _line.strip()
+                if not _line:
+                    continue
+                try:
+                    _row = json.loads(_line)
+                except json.JSONDecodeError:
+                    continue
+                _ts_str = _row.get("ts")
+                if _ts_str:
+                    _dt = datetime.fromisoformat(_ts_str)
+                    if _dt.tzinfo is None:
+                        _dt = _dt.replace(tzinfo=timezone.utc)
+                    _span_events.append(_dt)
+        if _span_events:
+            derived_from = min(_span_events).replace(minute=0, second=0, microsecond=0)
+            derived_to   = max(_span_events).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        else:
+            # Fallback when events file is empty — use 2023-2024 so the rest of
+            # the pipeline still runs deterministically rather than crashing.
+            derived_from = datetime(2023, 1, 1, tzinfo=timezone.utc)
+            derived_to   = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+        if from_ts is None:
+            from_ts = derived_from
+        if to_ts is None:
+            to_ts = derived_to
+        logger.info(
+            "granger.py | return-series window derived from events: %s → %s",
+            from_ts.isoformat(), to_ts.isoformat(),
+        )
+    else:
+        logger.info(
+            "granger.py | return-series window (caller-supplied): %s → %s",
+            from_ts.isoformat(), to_ts.isoformat(),
+        )
 
     results: list[dict] = []
 
@@ -363,7 +422,26 @@ def main() -> None:
         "--output", default="outputs/backtest/granger_results.json",
         help="Output path for granger_results.json.",
     )
+    parser.add_argument(
+        "--from", dest="from_date", default=None,
+        help="Return-series window start YYYY-MM-DD (UTC). "
+             "When omitted, derived from backtest_events.jsonl span.",
+    )
+    parser.add_argument(
+        "--to", dest="to_date", default=None,
+        help="Return-series window end YYYY-MM-DD (UTC, inclusive). "
+             "When omitted, derived from backtest_events.jsonl span.",
+    )
     args = parser.parse_args()
+
+    from_ts: Optional[datetime] = None
+    to_ts:   Optional[datetime] = None
+    if args.from_date:
+        from_ts = datetime.strptime(args.from_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    if args.to_date:
+        to_ts = datetime.strptime(args.to_date, "%Y-%m-%d").replace(
+            hour=23, minute=59, second=59, tzinfo=timezone.utc
+        )
 
     run_granger(
         events_path=Path(args.events),
@@ -371,6 +449,8 @@ def main() -> None:
         assets=args.assets,
         intervals=args.intervals,
         lags=args.lags,
+        from_ts=from_ts,
+        to_ts=to_ts,
     )
 
 
