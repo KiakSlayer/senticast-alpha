@@ -127,6 +127,10 @@ def _load_return_series(
         # yfinance writes columns as Title-case ("Close", "Open", ...).
         # Normalise to lowercase so downstream lookups are consistent.
         df.columns = [str(c).lower() for c in df.columns]
+        # refresh_prices.py merges may leave duplicate "close"/"open" etc.
+        # when an older Title-case pull is merged with a newer lowercase one.
+        # Drop duplicates, keeping the last (newest) instance.
+        df = df.loc[:, ~df.columns.duplicated(keep="last")]
         if df.index.tz is None:
             df.index = df.index.tz_localize("UTC")
         else:

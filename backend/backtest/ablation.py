@@ -304,22 +304,42 @@ async def run_ablation(
         logger.info("ablation | %s", run_label)
         layers = [l.strip() for l in layer_config.split(",")]
 
-        # Count entity captures per asset (no FinBERT inference for speed)
+        # Run replay + IC first so we can count captures from this config's own
+        # per-run events file. The prior behaviour read the MAIN
+        # outputs/backtest/backtest_events.jsonl which is pre-filtered at
+        # ingest (ASSET_FILTERS) — identical input across configs ⇒ identical
+        # capture counts ⇒ ablation comparison was a tautology.
+        ic_by_asset = await _run_ic_for_layers(layer_config, assets, from_dt, to_dt)
+
+        # Count per-config captures directly from the events the replay just emitted.
+        tmp_events_path = (
+            Path(f"outputs/backtest/ablation_{layer_config.replace(',', '_')}")
+            / "backtest_events.jsonl"
+        )
         captures: dict[str, dict] = {}
-        if EVENTS_PATH.exists():
+        if tmp_events_path.exists():
             import json as _json
-            all_events: list[dict] = []
-            with EVENTS_PATH.open("r", encoding="utf-8") as f:
+            per_asset_counts: dict[str, int] = {a: 0 for a in assets}
+            total_events = 0
+            with tmp_events_path.open("r", encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
-                    if line:
-                        all_events.append(_json.loads(line))
+                    if not line:
+                        continue
+                    try:
+                        row = _json.loads(line)
+                    except _json.JSONDecodeError:
+                        continue
+                    total_events += 1
+                    sym = row.get("asset_symbol")
+                    if sym in per_asset_counts:
+                        per_asset_counts[sym] += 1
             for asset in assets:
-                asset_articles = [e for e in all_events if e.get("asset_symbol") == asset]
-                captures[asset] = _count_captures(asset_articles, asset, layers)
-
-        # Run IC
-        ic_by_asset = await _run_ic_for_layers(layer_config, assets, from_dt, to_dt)
+                captures[asset] = {
+                    "captured": per_asset_counts[asset],
+                    "total":    total_events,
+                    "rejected_l3": 0,  # Layer 3 rejections aren't emitted — cannot count here
+                }
 
         ablation_results.append({
             "layer_config": layer_config,

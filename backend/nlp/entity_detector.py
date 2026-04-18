@@ -251,6 +251,8 @@ class EntityDetector:
         cls,
         assets: list[str],
         corpus_source: str = "gdelt",
+        from_dt: Optional["datetime"] = None,
+        to_dt: Optional["datetime"] = None,
     ) -> None:
         """
         Build TF-IDF asset-context vocabulary from the MongoDB corpus.
@@ -264,24 +266,37 @@ class EntityDetector:
           5. Save to TFIDF_VOCAB_PATH.
 
         CLAUDE.md rule 17: run ablation to quantify Layer 2 contribution.
+
+        from_dt / to_dt bound the vocab-build corpus window. Default
+        (None/None) loads the full 2023-2024 range — use a narrower
+        window on memory-constrained hosts (get_articles_in_range has
+        no streaming; a full load can exceed 16 GB RAM on 22.9M docs).
         """
-        asyncio.run(cls._build_tfidf_vocab_async(assets, corpus_source))
+        asyncio.run(cls._build_tfidf_vocab_async(assets, corpus_source, from_dt, to_dt))
 
     @classmethod
     async def _build_tfidf_vocab_async(
         cls,
         assets: list[str],
         corpus_source: str,
+        from_dt: Optional["datetime"] = None,
+        to_dt: Optional["datetime"] = None,
     ) -> None:
         from sklearn.feature_extraction.text import TfidfVectorizer
         from db.mongo import get_articles_in_range
         from datetime import datetime, timezone
 
-        logger.info("building TF-IDF vocabulary | assets=%s source=%s", assets, corpus_source)
+        # Default window: 2023-01-01 → 2024-12-31 (full 2-yr backtest range)
+        if from_dt is None:
+            from_dt = datetime(2023, 1, 1, tzinfo=timezone.utc)
+        if to_dt is None:
+            to_dt = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
 
-        # Fetch all corpus articles
-        from_dt = datetime(2023, 1, 1, tzinfo=timezone.utc)
-        to_dt   = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+        logger.info(
+            "building TF-IDF vocabulary | assets=%s source=%s window=%s→%s",
+            assets, corpus_source, from_dt.isoformat(), to_dt.isoformat(),
+        )
+
         all_articles = await get_articles_in_range(assets, from_dt, to_dt)
         logger.info("loaded %d articles from MongoDB for vocab build", len(all_articles))
 
@@ -378,10 +393,33 @@ def main() -> None:
         choices=["gdelt", "benzinga"],
         help="Which corpus to use for vocab build (default: gdelt).",
     )
+    parser.add_argument(
+        "--from", dest="from_str", default=None,
+        help="Corpus window start YYYY-MM-DD (UTC). Default: 2023-01-01. "
+             "Narrow the window on memory-constrained hosts (the loader does "
+             "not stream — a 2-yr GDELT pull can exceed 16 GB RAM).",
+    )
+    parser.add_argument(
+        "--to", dest="to_str", default=None,
+        help="Corpus window end YYYY-MM-DD (UTC, inclusive). Default: 2024-12-31.",
+    )
     args = parser.parse_args()
 
     if args.build_vocab:
-        EntityDetector.build_tfidf_vocab(args.assets, args.corpus_source)
+        from datetime import datetime, timezone
+        from_dt = (
+            datetime.strptime(args.from_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if args.from_str else None
+        )
+        to_dt = (
+            datetime.strptime(args.to_str, "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc,
+            )
+            if args.to_str else None
+        )
+        EntityDetector.build_tfidf_vocab(
+            args.assets, args.corpus_source, from_dt=from_dt, to_dt=to_dt,
+        )
     else:
         parser.print_help()
 
