@@ -38,6 +38,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from features.decay import AssetClass, compute_w_t
+
+_CRYPTO = {"BTC", "ETH", "SOL"}
+
+def _asset_class(asset: str) -> AssetClass:
+    return AssetClass.CRYPTO if asset in _CRYPTO else AssetClass.EQUITY
+
 # ── Reproducibility ─────────────────────────────────────────────────────
 random.seed(42)
 np.random.seed(42)
@@ -64,12 +71,17 @@ def _load_z_series(
     interval: str,
 ) -> dict[datetime, float]:
     """
-    Build a time-bucketed Z-score series from backtest_events.jsonl.
-    Each bucket = one bar interval. Last-known-value within each bucket.
+    Build a time-bucketed W_t series from backtest_events.jsonl.
 
-    Returns {bucket_timestamp: z_score} sorted by timestamp.
+    For each bucket, takes the last event's Z and decays it to the bucket
+    start time: W_t = Z × exp(-λ × elapsed_seconds). This means a shock
+    that fires at the end of a bucket contributes near-full signal, while
+    one that fired hours before the bucket contributes a decayed value.
+
+    Returns {bucket_timestamp: w_t} sorted by timestamp.
     """
     interval_hours = INTERVAL_HOURS.get(interval, 1)
+    ac = _asset_class(asset)
 
     events: list[dict] = []
     with events_path.open("r", encoding="utf-8") as f:
@@ -88,17 +100,35 @@ def _load_z_series(
         return {}
 
     events.sort(key=lambda e: e["ts"])
-    min_ts = events[0]["ts"].replace(minute=0, second=0, microsecond=0)
-    max_ts = events[-1]["ts"].replace(minute=0, second=0, microsecond=0)
 
-    # Bucket by interval
+    def _floor(ts: datetime) -> datetime:
+        """Floor ts to the canonical bucket boundary matching _load_return_series."""
+        if interval == "1h":
+            return ts.replace(minute=0, second=0, microsecond=0)
+        elif interval == "4h":
+            return ts.replace(hour=(ts.hour // 4) * 4, minute=0, second=0, microsecond=0)
+        else:  # 1d
+            return ts.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # Single-pass O(n) bucketing — walk sorted events and buckets together.
+    # The previous list-comprehension approach was O(n_buckets × n_events),
+    # which hangs on assets with 600k+ events (BTC/ETH GDELT corpus).
     out: dict[datetime, float] = {}
-    cur = min_ts
-    while cur <= max_ts:
+    ei = 0
+    n = len(events)
+    cur = _floor(events[0]["ts"])
+    max_ts = _floor(events[-1]["ts"])
+
+    while cur <= max_ts and ei < n:
         next_cur = cur + timedelta(hours=interval_hours)
-        bucket_events = [e for e in events if cur <= e["ts"] < next_cur]
-        if bucket_events:
-            out[cur] = bucket_events[-1]["z"]  # last-known in bucket
+        last_evt = None
+        while ei < n and events[ei]["ts"] < next_cur:
+            if events[ei]["ts"] >= cur:
+                last_evt = events[ei]
+            ei += 1
+        if last_evt is not None:
+            elapsed = (cur - last_evt["ts"]).total_seconds()
+            out[cur] = compute_w_t(last_evt["z"], max(0.0, elapsed), ac)
         cur = next_cur
 
     return out
@@ -150,7 +180,19 @@ def _load_return_series(
     for ts, close in closes.items():
         close = float(close)
         if prev_close is not None and prev_close > 0 and close > 0:
-            out[ts.to_pydatetime()] = math.log(close / prev_close)
+            # Normalise bar timestamp to the same floor used by _load_z_series
+            # so that the set-intersection alignment finds common keys.
+            # 1h  → floor to hour   (:30 bars → :00)
+            # 4h  → floor to 4h block (12:00,16:00 → 12:00,16:00)
+            # 1d  → floor to midnight (05:00 bars → 00:00)
+            raw = ts.to_pydatetime()
+            if interval == "1h":
+                key = raw.replace(minute=0, second=0, microsecond=0)
+            elif interval == "4h":
+                key = raw.replace(hour=(raw.hour // 4) * 4, minute=0, second=0, microsecond=0)
+            else:  # 1d
+                key = raw.replace(hour=0, minute=0, second=0, microsecond=0)
+            out[key] = math.log(close / prev_close)
         prev_close = close
 
     return out

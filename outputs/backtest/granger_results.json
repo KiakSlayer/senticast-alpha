@@ -24,6 +24,39 @@
   "results": [
     {
       "asset": "GM",
+      "interval": "1h",
+      "lag": 1,
+      "f_stat": 0.029144427809988292,
+      "p_raw": 0.8644745047998448,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1215
+    },
+    {
+      "asset": "GM",
+      "interval": "1h",
+      "lag": 2,
+      "f_stat": 0.1658472243315316,
+      "p_raw": 0.8471949384067194,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1215
+    },
+    {
+      "asset": "GM",
+      "interval": "1h",
+      "lag": 4,
+      "f_stat": 0.3431703049594135,
+      "p_raw": 0.8488672058499899,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1215
+    },
+    {
+      "asset": "GM",
       "interval": "4h",
       "lag": 1,
       "f_stat": 0.3610217031869339,
@@ -54,6 +87,72 @@
       "significant": false,
       "differenced": false,
       "n_obs": 389
+    },
+    {
+      "asset": "GM",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 0.010876879333304638,
+      "p_raw": 0.917022040263977,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "GM",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 0.7324402782551394,
+      "p_raw": 0.48178833700836804,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "GM",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 1.1615532413786613,
+      "p_raw": 0.32847387593070787,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "F",
+      "interval": "1h",
+      "lag": 1,
+      "f_stat": 0.0001726117876327265,
+      "p_raw": 0.989519696475573,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1225
+    },
+    {
+      "asset": "F",
+      "interval": "1h",
+      "lag": 2,
+      "f_stat": 0.3558869261386632,
+      "p_raw": 0.7006246531765326,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1225
+    },
+    {
+      "asset": "F",
+      "interval": "1h",
+      "lag": 4,
+      "f_stat": 0.40790844044074737,
+      "p_raw": 0.803051040590551,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1225
     },
     {
       "asset": "F",
@@ -89,6 +188,72 @@
       "n_obs": 389
     },
     {
+      "asset": "F",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 0.0869656711100035,
+      "p_raw": 0.7683184259845501,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "F",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 0.6368447294324715,
+      "p_raw": 0.5298357033294585,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "F",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 1.3061682933422674,
+      "p_raw": 0.26837304054119826,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "STLA",
+      "interval": "1h",
+      "lag": 1,
+      "f_stat": 0.9421997858647658,
+      "p_raw": 0.3319054690667168,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1222
+    },
+    {
+      "asset": "STLA",
+      "interval": "1h",
+      "lag": 2,
+      "f_stat": 0.5855079290687216,
+      "p_raw": 0.5569799956031429,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1222
+    },
+    {
+      "asset": "STLA",
+      "interval": "1h",
+      "lag": 4,
+      "f_stat": 0.5215703801292035,
+      "p_raw": 0.7199068522750836,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1222
+    },
+    {
       "asset": "STLA",
       "interval": "4h",
       "lag": 1,
@@ -120,6 +285,39 @@
       "significant": false,
       "differenced": false,
       "n_obs": 389
+    },
+    {
+      "asset": "STLA",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 0.06556547948284261,
+      "p_raw": 0.798119507334432,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "STLA",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 0.04926827710782976,
+      "p_raw": 0.9519351830161016,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "STLA",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 0.22628913485534324,
+      "p_raw": 0.9235217820726718,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
     },
     {
       "asset": "BTC",
@@ -254,6 +452,105 @@
       "n_obs": 1270
     },
     {
+      "asset": "ETH",
+      "interval": "4h",
+      "lag": 1,
+      "f_stat": 0.000736688867363412,
+      "p_raw": 0.9783535814322833,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 765
+    },
+    {
+      "asset": "ETH",
+      "interval": "4h",
+      "lag": 2,
+      "f_stat": 0.3411491390953064,
+      "p_raw": 0.7110619714963199,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 765
+    },
+    {
+      "asset": "ETH",
+      "interval": "4h",
+      "lag": 4,
+      "f_stat": 0.29873151951914284,
+      "p_raw": 0.8788284041057783,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 765
+    },
+    {
+      "asset": "ETH",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 0.10813472969871281,
+      "p_raw": 0.7424876499471054,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 332
+    },
+    {
+      "asset": "ETH",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 0.5226867645412965,
+      "p_raw": 0.5934229224114117,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 332
+    },
+    {
+      "asset": "ETH",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 1.2873972169152441,
+      "p_raw": 0.27476645077571926,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 332
+    },
+    {
+      "asset": "GLD",
+      "interval": "1h",
+      "lag": 1,
+      "f_stat": 0.3772705649279877,
+      "p_raw": 0.5391793875499272,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1254
+    },
+    {
+      "asset": "GLD",
+      "interval": "1h",
+      "lag": 2,
+      "f_stat": 1.035963673104299,
+      "p_raw": 0.35518944530050645,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1254
+    },
+    {
+      "asset": "GLD",
+      "interval": "1h",
+      "lag": 4,
+      "f_stat": 0.8518085500421467,
+      "p_raw": 0.49242213231222054,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 1254
+    },
+    {
       "asset": "GLD",
       "interval": "4h",
       "lag": 1,
@@ -285,6 +582,138 @@
       "significant": false,
       "differenced": false,
       "n_obs": 398
+    },
+    {
+      "asset": "GLD",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 0.20369481499163272,
+      "p_raw": 0.6521508833476031,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "GLD",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 0.20353886802910218,
+      "p_raw": 0.8159768704464834,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "GLD",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 0.6022339941652797,
+      "p_raw": 0.6613865196507058,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 251
+    },
+    {
+      "asset": "SLV",
+      "interval": "1h",
+      "lag": 1,
+      "f_stat": 7.436015703891487,
+      "p_raw": 0.006581325508724974,
+      "p_corrected": 0.4146235070496734,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 600
+    },
+    {
+      "asset": "SLV",
+      "interval": "1h",
+      "lag": 2,
+      "f_stat": 3.730592444583113,
+      "p_raw": 0.024543257023251986,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 600
+    },
+    {
+      "asset": "SLV",
+      "interval": "1h",
+      "lag": 4,
+      "f_stat": 1.8468930826050565,
+      "p_raw": 0.11832440896871302,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 600
+    },
+    {
+      "asset": "SLV",
+      "interval": "4h",
+      "lag": 1,
+      "f_stat": 4.825716518945361,
+      "p_raw": 0.028792833941025095,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 308
+    },
+    {
+      "asset": "SLV",
+      "interval": "4h",
+      "lag": 2,
+      "f_stat": 3.0743046604241155,
+      "p_raw": 0.04767605531621257,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 308
+    },
+    {
+      "asset": "SLV",
+      "interval": "4h",
+      "lag": 4,
+      "f_stat": 1.522986982491614,
+      "p_raw": 0.19542538023080885,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 308
+    },
+    {
+      "asset": "SLV",
+      "interval": "1d",
+      "lag": 1,
+      "f_stat": 1.2241154156485239,
+      "p_raw": 0.2696668985149448,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 243
+    },
+    {
+      "asset": "SLV",
+      "interval": "1d",
+      "lag": 2,
+      "f_stat": 1.8100330969770677,
+      "p_raw": 0.16591309381796002,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 243
+    },
+    {
+      "asset": "SLV",
+      "interval": "1d",
+      "lag": 4,
+      "f_stat": 1.0011735443525063,
+      "p_raw": 0.407709817313578,
+      "p_corrected": 1.0,
+      "significant": false,
+      "differenced": false,
+      "n_obs": 243
     }
   ]
 }

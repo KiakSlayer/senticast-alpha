@@ -43,6 +43,7 @@ from scipy import stats as scipy_stats
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from db.timescale import get_ohlcv_in_range
+from features.decay import AssetClass, compute_w_t
 
 # ── Reproducibility ─────────────────────────────────────────────────────
 random.seed(42)
@@ -62,6 +63,11 @@ INTERVAL_HOURS: dict[str, int] = {
     "4h": 4,
     "1d": 24,
 }
+
+_CRYPTO = {"BTC", "ETH", "SOL"}
+
+def _asset_class(asset: str) -> AssetClass:
+    return AssetClass.CRYPTO if asset in _CRYPTO else AssetClass.EQUITY
 
 
 # ── Load events from replay output ──────────────────────────────────────
@@ -87,7 +93,7 @@ def _event_ts(e: dict) -> datetime:
     return dt
 
 
-# ── Hourly Z series (last-known-value forward fill) ─────────────────────
+# ── Hourly Z series — W_t(elapsed) as predictor ─────────────────────────
 
 def _build_hourly_z(
     events: list[dict],
@@ -96,12 +102,17 @@ def _build_hourly_z(
     to_h: datetime,
 ) -> dict[datetime, tuple[float, str | None]]:
     """
-    For each hour in [from_h, to_h), return (last_z, text_source) for the asset.
-    Only hours within STALENESS_HOURS of the last event are included.
+    For each hour in [from_h, to_h), return (W_t, text_source) for the asset.
 
-    Returns dict[hour → (z, text_source | None)].
+    W_t = Z × exp(-λ × elapsed_seconds) where elapsed is the time since the
+    last event fired. This makes the predictor decay as the signal ages —
+    more honest than using raw Z regardless of staleness.
+
+    Only hours within STALENESS_HOURS of the last event are included;
+    the decay ensures W_t ≈ 0 well before the staleness cutoff anyway.
     """
     STALENESS_HOURS = 4
+    ac = _asset_class(asset)
 
     asset_events = sorted(
         [e for e in events if e["asset_symbol"] == asset and e.get("z_score") is not None],
@@ -125,7 +136,9 @@ def _build_hourly_z(
             idx += 1
         if last_z is not None and last_ts is not None:
             if (cur - last_ts) <= timedelta(hours=STALENESS_HOURS):
-                out[cur] = (last_z, last_text_source)
+                elapsed = (cur - last_ts).total_seconds()
+                w_t = compute_w_t(last_z, elapsed, ac)
+                out[cur] = (w_t, last_text_source)
         cur = cur + timedelta(hours=1)
 
     return out

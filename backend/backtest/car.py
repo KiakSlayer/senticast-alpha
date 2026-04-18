@@ -46,6 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import json as _json  # avoid name shadowing in loops
 
+from backtest.earnings_cal import is_earnings_blackout
 from backtest.entities import benchmark_for
 from db.timescale import get_ohlcv_in_range
 
@@ -364,6 +365,7 @@ async def run_car(
     output_path: Path,
     price_fetcher: Optional[PriceFetcher] = None,
     best_events_path: Optional[Path] = None,
+    earnings_blackout_days: int = 0,
 ) -> dict:
     """Process every fired shock and write per-event CAR + aggregate footer.
 
@@ -382,6 +384,21 @@ async def run_car(
             line = line.strip()
             if line:
                 events.append(json.loads(line))
+
+    if earnings_blackout_days > 0:
+        pre = len(events)
+        events = [
+            e for e in events
+            if not is_earnings_blackout(
+                e.get("asset_symbol", ""),
+                (e.get("ts") or "")[:10],
+                window_days=earnings_blackout_days,
+            )
+        ]
+        logger.info(
+            "earnings blackout (%d days) excluded %d events → %d remaining",
+            earnings_blackout_days, pre - len(events), len(events),
+        )
 
     logger.info("processing %d fired shocks", len(events))
 
@@ -445,6 +462,11 @@ def main() -> None:
         help="Read price/benchmark data from outputs/backtest/fixture_market.parquet "
              "instead of TimescaleDB. Pair with `python backend/replay.py --fixture`.",
     )
+    parser.add_argument(
+        "--earnings-blackout", type=int, default=0, metavar="DAYS",
+        help="Exclude events within DAYS of a quarterly earnings date (equities only). "
+             "0 = disabled (default). Recommended: 5-7.",
+    )
     args = parser.parse_args()
 
     fired_path = Path("outputs/backtest/fired_shocks.jsonl")
@@ -467,6 +489,7 @@ def main() -> None:
             fired_path=fired_path,
             output_path=output_path,
             price_fetcher=price_fetcher,
+            earnings_blackout_days=args.earnings_blackout,
         )
     )
 
