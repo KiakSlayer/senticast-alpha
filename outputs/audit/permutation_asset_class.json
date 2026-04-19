@@ -1,0 +1,46 @@
+{
+  "horizon": "1d",
+  "n_events": 89,
+  "per_asset_counts": {
+    "BTC": 27,
+    "GLD": 15,
+    "GM": 11,
+    "F": 12,
+    "STLA": 4,
+    "ETH": 17,
+    "SLV": 3
+  },
+  "observed_partition": {
+    "equity": [
+      "F",
+      "GM",
+      "STLA"
+    ],
+    "metal": [
+      "GLD",
+      "SLV"
+    ],
+    "crypto": [
+      "BTC",
+      "ETH"
+    ],
+    "t_equity": 0.9762969528507296,
+    "t_metal": -1.4041130156278954,
+    "t_crypto": -1.4291194825434865,
+    "min_t": -1.4291194825434865
+  },
+  "permutation_test": {
+    "statistic": "min class t-stat (most negative); None treated as 0",
+    "shuffling_unit": "asset (7 assets; enumerate all 210 partitions of sizes 3-2-2)",
+    "n_partitions": 210,
+    "rank_at_or_below_observed": 132,
+    "one_sided_p_value": 0.6285714285714286,
+    "null_quantiles": {
+      "p5": -2.0599846145034384,
+      "p10": -2.0599846145034384,
+      "p50": -1.4703004206690844,
+      "p90": -1.2098636215329102,
+      "p95": -1.1528747293967492
+    }
+  }
+}
