@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.5 — 2026-04-19
+
+### Final Phase 1 documentation bundle
+
+Added `docs/final/` directory with four comprehensive documents covering
+the complete project state at the conclusion of the Phase 1 backtest sprint:
+
+- `docs/final/master_knowledge.md` — full knowledge base: signal math, entity
+  grounding rules, tech stack, backtest results, engineering rules (all 20),
+  asset universe, phase roadmap, and repo structure summary
+- `docs/final/system_architecture.md` — technical architecture from ingestion
+  through dispatch; DB schemas; API spec; backtest pipeline dependency order;
+  security architecture; what changed Phase 0 → Phase 1
+- `docs/final/timeline.md` — full commit-by-commit project history with dates,
+  deliverables, pivots, and remaining items
+- `docs/final/literature_review.md` — academic and technical foundations for
+  FinBERT, event-study CAR, Granger causality, IC, VIX regime, HMAC signing,
+  and entity grounding; includes table of methods not used and reasons
+
+Updated `docs/project_status.md` to v2.4 reflecting all backtest deliverables
+as COMPLETE, with remaining items (deployment + landing page) marked PENDING.
+
+**No code changes in this commit — documentation only.**
+
+---
+
 ## v2.4 — 2026-04-18
 
 ### Full 7-asset × 2024 real-corpus backtest

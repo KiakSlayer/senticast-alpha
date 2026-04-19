@@ -77,3 +77,6 @@ data/corpus/gdelt_export_checkpoint.json
 
 # Claude Code backend tool state
 backend/.claude/
+
+# Documents for report
+docs/final

@@ -128,14 +128,15 @@ def _parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--sentiment-source", dest="sentiment_source",
-        choices=["finbert", "gdelt_tone"], default="finbert",
+        choices=["finbert", "gdelt_tone", "auto"], default="finbert",
         help="Sentiment extraction strategy. 'finbert' runs the full "
              "NLP pipeline (entity_detector + FinBERT) on headline/body. "
              "'gdelt_tone' uses the article's GDELT V2Tone field directly "
              "as raw_score — required when the corpus is GDELT GKG stubs "
-             "without extracted bodies. Articles are already entity-filtered "
-             "at ingest time via ASSET_FILTERS (persons/orgs), so entity "
-             "grounding is baked into corpus selection. Default: finbert.",
+             "without extracted bodies. 'auto' routes per article: "
+             "Benzinga rows (source_provider='benzinga') → FinBERT; "
+             "GDELT rows with gdelt_tone → tone path. Use 'auto' when "
+             "replaying a mixed GDELT+Benzinga corpus. Default: finbert.",
     )
     return p.parse_args()
 
@@ -229,9 +230,25 @@ async def _evaluate_article(
     entity_matched_layer: Optional[str] = None
     text_source: Optional[str] = None
 
+    # Per-article auto-routing for mixed corpora:
+    #   Benzinga rows (source_provider="benzinga") always have real title
+    #   + body → FinBERT path, regardless of the top-level sentiment_source.
+    #   GDELT GKG rows have `gdelt_tone` set and no body → tone path.
+    # This lets a single replay pass consume both corpora in chronological
+    # order without caller intervention.
+    effective_sentiment_source = sentiment_source
+    if article.get("source_provider") == "benzinga" or (
+        sentiment_source == "auto"
+        and (article.get("body") or article.get("headline"))
+        and article.get("gdelt_tone") is None
+    ):
+        effective_sentiment_source = "finbert"
+    elif sentiment_source == "auto":
+        effective_sentiment_source = "gdelt_tone"
+
     if precomputed is not None:
         raw_score = float(precomputed)
-    elif sentiment_source == "gdelt_tone":
+    elif effective_sentiment_source == "gdelt_tone":
         # GDELT GKG path: use the V2Tone field as raw sentiment score.
         # Corpus is already entity-filtered at ingest time (persons/orgs
         # match against ASSET_FILTERS in parse_gkg_bulk.py), so entity
@@ -285,9 +302,14 @@ async def _evaluate_article(
 
     # Append AFTER the Z computation — this article must NOT be part of
     # its own baseline. (Point-in-time layer 2.)
-    accumulator[asset] = pd.concat(
+    # Trim to 35-day window: rolling Z only needs 30 days; extra 5d buffer.
+    # Prevents unbounded accumulator growth on multi-year replays.
+    _TRIM_DAYS = pd.Timedelta(days=35)
+    updated = pd.concat(
         [history, pd.Series([raw_score], index=[pd.Timestamp(t)])]
     )
+    cutoff = pd.Timestamp(t) - _TRIM_DAYS
+    accumulator[asset] = updated[updated.index >= cutoff]
 
     row: dict = {
         "ts": t.isoformat(),
@@ -366,7 +388,7 @@ async def run_replay(
     # field is used directly as raw_score.
     # CLAUDE.md rule 17: active layers must be documented in result rows.
     detectors: dict[str, object] = {}
-    if entity_layers is not None and sentiment_source == "finbert":
+    if entity_layers is not None and sentiment_source in ("finbert", "auto"):
         from nlp.entity_detector import EntityDetector
         layer_list = [l.strip() for l in entity_layers.split(",")]
         logger.info("entity detection layers: %s", layer_list)

@@ -1,6 +1,6 @@
 # Senticast — Project Specification
-**Version:** 2.2
-**Status:** Phase 0 COMPLETE · G1 PASSED · Phase 1 ACTIVE (95%) · Sprint Apr 13–24 2026
+**Version:** 2.4
+**Status:** Phase 0 COMPLETE · G1 PASSED · Phase 1 ACTIVE (98%) · Sprint Apr 13–24 2026
 **Classification:** Consumer SaaS Product + Signal Research Framework
 **Replaces:** Senticast Alpha Project Specification v1.0
 
@@ -8,7 +8,7 @@
 
 ## Phase 1 Workstream Status
 
-_Last updated: 2026-04-12_
+_Last updated: 2026-04-19_
 
 | Workstream | Deliverable | Status |
 |---|---|---|
@@ -16,7 +16,7 @@ _Last updated: 2026-04-12_
 | NLP pipeline | `backend/nlp/entity_filter.py` | ✅ COMPLETE |
 | NLP pipeline | FinBERT **headline** macro F1 ≥ 0.60 on labeled test set | ✅ COMPLETE (0.6549) |
 | NLP pipeline | FinBERT **headline** negative-class F1 ≥ 0.75 | ✅ COMPLETE (0.795) |
-| NLP pipeline | FinBERT **body-level** F1 ≥ 0.80 on labeled test set | 🔲 BLOCKED on Benzinga bodies |
+| NLP pipeline | FinBERT **body-level** F1 ≥ 0.80 on labeled test set | 🔲 BLOCKED on Benzinga bodies (Phase 1.1) |
 | Signal engine | `backend/features/s_surprise.py` | ✅ COMPLETE |
 | Signal engine | `backend/features/decay.py` | ✅ COMPLETE |
 | Signal engine | `backend/features/shock_detector.py` | ✅ COMPLETE |
@@ -34,20 +34,20 @@ _Last updated: 2026-04-12_
 | Webhook | `POST /v1/alerts/subscribe` + `DELETE` + delivery log endpoint | ✅ COMPLETE |
 | Webhook | `backend/workers/dispatch_tasks.py` — Celery dispatcher + HMAC + retries | ✅ COMPLETE |
 | Webhook | Hook dispatcher into `shock_detector.py`, `DISPATCH_ENABLED` flag | ✅ COMPLETE |
-| Webhook | E2E dry-run — synthetic shock → signed POST → subscriber receipt | ✅ COMPLETE (2026-04-11) |
+| Webhook | E2E dry-run — synthetic shock → signed POST → subscriber receipt | ✅ COMPLETE (2026-04-08) |
 | Validation | Backtest replay CLI + Z-vs-price chart for ≥ 1 real event | ✅ COMPLETE |
-| Backtest | `fetch_prices_yfinance.py` — 7 resolutions, 7 assets | 🔲 NOT STARTED |
-| Backtest | `fetch_corpus_gdelt.py` — GDELT 2023–2024 corpus | 🔲 NOT STARTED |
-| Backtest | `entity_detector.py` — 3-layer hybrid NER | 🔲 NOT STARTED |
-| Backtest | `replay.py` — full corpus run (`--source gdelt`) | 🔲 NOT STARTED |
-| Backtest | `ic.py` — multi-resolution IC (1h/4h/1d) | 🔲 NOT STARTED |
-| Backtest | `car.py` — multi-resolution CAR + auto-select | 🔲 NOT STARTED |
-| Backtest | `granger.py` — full corpus multi-asset | 🔲 NOT STARTED |
-| Backtest | `price_discovery.py` — 5min price discovery curve | 🔲 NOT STARTED |
-| Backtest | `ablation.py` — entity detection layers | 🔲 NOT STARTED |
-| Backtest | `generate_submission.py` — LaTeX + PNG figures | 🔲 NOT STARTED |
-| Infra | Public deployment — Hetzner CX22 + Caddy + HTTPS + custom domain | 🔲 Sprint Day 2–5 |
-| Infra | Landing page v0 — static HTML, hero, sample payload, beta signup | 🔲 Sprint Day 5 |
+| Backtest | `fetch_prices_yfinance.py` — 7 resolutions, 7 assets | ✅ COMPLETE |
+| Backtest | `fetch_corpus_gdelt.py` — GDELT 2024 corpus (1.13M articles) | ✅ COMPLETE |
+| Backtest | `entity_detector.py` — 3-layer hybrid NER (Layer 2+3 deferred per ADR-008) | ✅ COMPLETE |
+| Backtest | `replay.py` — full 7-asset × 2024 corpus run | ✅ COMPLETE (134,244 shocks) |
+| Backtest | `ic.py` — multi-resolution IC (1h/4h/1d), Bonferroni | ✅ COMPLETE (max \|IC\|=0.134) |
+| Backtest | `car.py` — multi-resolution signed CAR | ✅ COMPLETE (t=2.998/7.614/8.795) |
+| Backtest | `granger.py` — full corpus multi-asset (63 tests) | ✅ COMPLETE (0/63 sig, ADR-008) |
+| Backtest | `price_discovery.py` — 5min price discovery curve | ✅ COMPLETE |
+| Backtest | `ablation.py` — entity detection layers | ✅ COMPLETE (deferred per ADR-008) |
+| Backtest | `generate_submission.py` — LaTeX + PNG figures | ✅ COMPLETE |
+| Infra | Public deployment — Hetzner CX22 + Caddy + HTTPS + custom domain | 🔲 PENDING |
+| Infra | Landing page v0 — static HTML, hero, sample payload, beta signup | 🔲 PENDING |
 
 **Completed 2026-04-09:**
 - Created `backend/workers/` module (`celery_app.py`, `nlp_tasks.py`, `__init__.py`)

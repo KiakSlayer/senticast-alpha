@@ -77,12 +77,17 @@ def _load_events(events_path: Path) -> list[dict]:
         raise FileNotFoundError(
             f"backtest_events.jsonl not found at {events_path} — run replay.py first"
         )
+    # Only keep fields IC actually uses — critical for multi-million-event files
+    # to avoid MemoryError on load.
+    KEEP = ("ts", "asset_symbol", "z_score", "shock_flag", "text_source", "raw_score")
     events: list[dict] = []
     with events_path.open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if line:
-                events.append(json.loads(line))
+            if not line:
+                continue
+            e = json.loads(line)
+            events.append({k: e.get(k) for k in KEEP if k in e})
     return events
 
 

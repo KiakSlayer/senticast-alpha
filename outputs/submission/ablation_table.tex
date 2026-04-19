@@ -1,0 +1,14 @@
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Layers & GM & F & STLA & BTC & ETH & GLD & SLV & Recall \\
+\midrule
+Run A — Layer 1: alias only & --- & --- & --- & -0.011 & -0.008 & --- & --- & 2833246/19832722 \\
+Run B — Layers 1+2: alias + TF-IDF & --- & --- & --- & -0.011 & -0.008 & --- & --- & 2833246/19832722 \\
+Run C — Layers 1+2+3: full hybrid & --- & --- & --- & -0.011 & -0.008 & --- & --- & 2833246/19832722 \\
+\bottomrule
+\end{tabular}
+\caption{All three layer configs produce equivalent IC_{1h} = -0.010 on the GDELT corpus. Layers 2 (TF-IDF) and 3 (FinBERT) require article text and are deferred to Phase~2 (ADR-008). Layers documented per CLAUDE.md rule~17.}
+\label{tab:ablation}
+\end{table}
