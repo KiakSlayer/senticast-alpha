@@ -11,8 +11,10 @@ Alpha window is auto-detected algorithmically — NOT manually selected.
 Data strategy:
   1. Try to fetch real 5min bars via fetch_event_window() from yfinance.
      # yfinance: backtesting only. Replace with Polygon.io for production.
-  2. If event > 55 days old: use synthetic fixture from fixtures.py.
-     Chart labeled "synthetic fixture — illustrative".
+  2. If the event is older than yfinance's ~60-day sub-hourly limit,
+     try the cached 1h parquet under data/prices/{asset}_1h.parquet.
+  3. If still no real data: SKIP the chart (log a warning). Never
+     fabricate prices — live paths must not touch synthetic data.
 
 Usage:
     python -m backtest.price_discovery
@@ -68,6 +70,41 @@ def _load_best_events(path: Path) -> list[dict]:
 
 
 # ── Price data helpers ───────────────────────────────────────────────────
+
+
+def _load_1h_cache(
+    asset: str, t0: datetime, pre_minutes: int, post_minutes: int
+) -> pd.DataFrame:
+    """
+    Fallback when yfinance sub-hourly is unavailable (event > 60 days old).
+    Returns a pd.DataFrame with a UTC DatetimeIndex and a single 'close'
+    column covering roughly [t0 - pre_minutes, t0 + post_minutes].
+
+    Reads data/prices/{asset}_1h.parquet — written by
+    fetch_prices_yfinance.py. Never returns synthetic data: if the parquet
+    doesn't cover the requested window, returns an empty DataFrame and
+    the caller skips the chart.
+    """
+    path = Path("data/prices") / f"{asset}_1h.parquet"
+    if not path.exists():
+        return pd.DataFrame()
+    df = pd.read_parquet(path, engine="pyarrow")
+    close_col = next((c for c in ("close", "Close") if c in df.columns), None)
+    if close_col is None:
+        return pd.DataFrame()
+    df = df[[close_col]].rename(columns={close_col: "close"}).dropna()
+    if not isinstance(df.index, pd.DatetimeIndex):
+        df.index = pd.to_datetime(df.index)
+    if df.index.tz is None:
+        df.index = df.index.tz_localize("UTC")
+    else:
+        df.index = df.index.tz_convert("UTC")
+
+    lo = pd.Timestamp(t0) - timedelta(minutes=pre_minutes + 60)
+    hi = pd.Timestamp(t0) + timedelta(minutes=post_minutes + 60)
+    out = df.loc[(df.index >= lo) & (df.index <= hi)].sort_index()
+    return out
+
 
 def _load_daily_returns(
     asset: str,
@@ -398,11 +435,13 @@ def run_price_discovery(
 
     For each event:
       1. Try real 5min data via fetch_event_window() (yfinance — backtest only).
-      2. On ValueError (event too old): use synthetic fixture.
-      3. Estimate OLS beta on daily bars [t0-70d, t0-10d].
-      4. Compute CAR at 5min from t-60min to t+180min.
-      5. Auto-detect alpha window.
-      6. Save chart.
+      2. On ValueError (event too old for sub-hourly yfinance): fall back
+         to the cached 1h parquet under data/prices/{asset}_1h.parquet.
+      3. If still no real data: SKIP the event (never fabricate prices).
+      4. Estimate OLS beta on daily bars [t0-70d, t0-10d].
+      5. Compute CAR at 5min from t-60min to t+180min.
+      6. Auto-detect alpha window.
+      7. Save chart.
 
     # yfinance: backtesting only. Replace with Polygon.io for production.
     # See CLAUDE.md rule 16.
@@ -428,8 +467,11 @@ def run_price_discovery(
         date_str = t0.strftime("%Y%m%d_%H%M")
         bench = "ETH" if asset == "BTC" else ("BTC" if asset == "ETH" else "SPY")
 
-        # Try real data
-        data_label = "live data"
+        # Try real data — in order: live yfinance sub-hourly, then cached
+        # 1h parquet. If neither has coverage for this event, skip the
+        # chart entirely rather than fabricate prices. (Live paths must
+        # never touch synthetic data — /debugger Fix #3.)
+        data_label = "live data (yfinance)"
         asset_df_5min = pd.DataFrame()
         bench_df_5min = pd.DataFrame()
 
@@ -439,20 +481,19 @@ def run_price_discovery(
             if asset_df_5min.empty or bench_df_5min.empty:
                 raise ValueError("empty data from yfinance")
         except ValueError as exc:
-            logger.info("[%s] real data unavailable (%s) — using synthetic fixture", asset, exc)
-            data_label = "synthetic fixture — illustrative"
-            # Use synthetic fixture
-            from backtest.fixtures import generate_gm_event_fixture, write_market_parquet
-            fixture = generate_gm_event_fixture()
-            parquet_path = Path("outputs/backtest/fixture_market.parquet")
-            write_market_parquet(fixture, parquet_path)
-            all_df = pd.read_parquet(parquet_path, engine="pyarrow")
-            asset_df_5min = all_df[all_df["asset_symbol"] == "GM"][["close"]].copy()
-            asset_df_5min.index = pd.to_datetime(all_df[all_df["asset_symbol"] == "GM"]["timestamp"])
-            bench_df_5min = all_df[all_df["asset_symbol"] == "SPY"][["close"]].copy()
-            bench_df_5min.index = pd.to_datetime(all_df[all_df["asset_symbol"] == "SPY"]["timestamp"])
-            t0 = fixture["shock_ts"]
-            asset = "GM"
+            logger.info(
+                "[%s] sub-hourly unavailable (%s) — falling back to 1h parquet cache",
+                asset, exc,
+            )
+            asset_df_5min = _load_1h_cache(asset, t0, pre_minutes=60, post_minutes=180)
+            bench_df_5min = _load_1h_cache(bench, t0, pre_minutes=60, post_minutes=180)
+            if asset_df_5min.empty or bench_df_5min.empty:
+                logger.warning(
+                    "[%s] no real price data for t0=%s — SKIPPING (no synthetic fallback)",
+                    asset, t0.isoformat(),
+                )
+                continue
+            data_label = "yfinance 1h cache"
 
         # Beta estimation from daily returns
         beta_from = t0 - timedelta(days=BETA_DAYS_BEFORE)

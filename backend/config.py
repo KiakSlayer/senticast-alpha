@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     # ── Vendor APIs ────────────────────────────────────────────────────────
     polygon_api_key: str = ""       # Polygon.io — OHLCV bars
     benzinga_api_key: str = ""      # Benzinga — news webhooks
+    # Alpaca News API — redistributes Benzinga. Free tier requires a
+    # paper-trading account; historical archive reaches ~2015. Used by
+    # the backtest corpus ingester (scripts/fetch_alpaca_news.py).
+    alpaca_key_id: str = ""
+    alpaca_secret_key: str = ""
 
     # ── NLP ────────────────────────────────────────────────────────────────
     finbert_model: str = "ProsusAI/finbert"

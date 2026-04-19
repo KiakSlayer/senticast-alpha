@@ -107,14 +107,30 @@ async def detect_and_dispatch(
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
 
+    # Cooldown dedup (migration 003) — reuse cluster_id on same-direction
+    # rapid fires; keep a new cluster on sign flip. VIX is never shock-
+    # eligible so check_cooldown short-circuits cleanly if it ever slips
+    # through. Suppressed rows are still persisted for auditability but
+    # skip the dispatcher enqueue below.
+    from features.dedup import check_cooldown
+
+    pool = await get_pool()
+    suppressed, reuse_cid = await check_cooldown(
+        asset_symbol=asset_symbol,
+        timestamp=timestamp,
+        direction=direction,
+        pool=pool,
+    )
+    cluster_id: UUID = reuse_cid if reuse_cid is not None else uuid4()
+
     # INSERT shock_events BEFORE enqueuing the task so the dispatcher row is
     # always present when _deliver_one reads it.
-    pool = await get_pool()
     await pool.execute(
         """
         INSERT INTO shock_events
-            (event_id, timestamp, asset_symbol, z_score, direction, source_url)
-        VALUES ($1, $2, $3, $4, $5, $6)
+            (event_id, timestamp, asset_symbol, z_score, direction,
+             source_url, suppressed_by_cooldown, cluster_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         """,
         event_id,
         timestamp,
@@ -122,16 +138,26 @@ async def detect_and_dispatch(
         z_score,
         direction,
         source_url,
+        suppressed,
+        cluster_id,
     )
 
     logger.info(
-        "Shock detected | asset=%s z=%.3f threshold=%.3f vix=%s event=%s",
+        "Shock detected | asset=%s z=%.3f threshold=%.3f vix=%s event=%s "
+        "suppressed=%s cluster=%s",
         asset_symbol,
         z_score,
         threshold,
         vix,
         event_id,
+        suppressed,
+        cluster_id,
     )
+
+    if suppressed:
+        # Persisted for audit but the downstream subscribers already got
+        # a webhook for the cluster head — do not re-notify.
+        return event_id
 
     # Late import to avoid circular dependency at module load time.
     from workers.dispatch_tasks import dispatch_shock_alert

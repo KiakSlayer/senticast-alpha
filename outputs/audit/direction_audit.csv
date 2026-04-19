@@ -1,0 +1,11 @@
+event_id,asset,ts,Z,raw_score,finbert_score,shock_direction,expected_direction,ret_fwd,ret_resolution,ret_direction,agrees,source_url
+f8ec348d12454379ac33f5f1dd1ed105,BTC,2024-03-12T00:15:00+00:00,-9.508378879931039,-27.2727272727273,-27.2727272727273,down,down,-0.0233524614583823,1d,down,True,https://editorial.rottentomatoes.com/guide/sxsw-2024-movie-scorecard/
+a970a0a490334ef3afb5f9b319a0e49b,BTC,2024-12-04T00:00:00+00:00,-9.184201057531375,-28.8888888888889,-28.8888888888889,down,down,0.005225991553603467,1h,up,False,https://biztoc.com/x/6f774db20741a4cc
+fade6837dc4844608fa82d7f522c8708,BTC,2024-07-10T12:45:00+00:00,-8.272269170414827,-23.0769230769231,-23.0769230769231,down,down,0.009623984558104185,1d,up,False,https://forextv.com/bitcoin-news/texas-leaders-worry-that-bitcoin-mines-threaten-to-crash-the-state-power-grid/
+fd837fc6da994cbd9751a7d71c51b58e,BTC,2024-09-11T03:45:00+00:00,-7.940007240989395,-22.7272727272727,-22.7272727272727,down,down,0.0411907229072504,1d,up,False,https://biztoc.com/x/736df1623ec5a12a
+e28be2a2f3fa47b6aa93e59507ae1c37,SLV,2024-03-28T15:15:00+00:00,7.720703776306049,9.32400932400932,9.32400932400932,up,up,,unavailable,,False,https://www.themarketsdaily.com/2024/03/28/first-trust-capital-strength-etf-nasdaqftcs-sets-new-1-year-high-at-85-89.html
+e5b2617fc64f4708a8411a6a291dfa2b,GM,2024-05-08T19:00:00+00:00,-7.597254167839084,-26.7857142857143,-26.7857142857143,down,down,-0.0033121726753119504,1d,down,True,https://biztoc.com/x/1fa1c65a0d46c434
+4857ee6ef0f546d990f25e8aea906057,GLD,2024-05-23T15:45:00+00:00,7.59643639073803,36.3636363636364,36.3636363636364,up,up,,unavailable,,False,https://finans.mynet.com/haber/kategori/altin/
+bd7229fda33640dbaf8e29e33816f1e3,BTC,2024-03-25T13:30:00+00:00,-7.457248808706138,-22.2222222222222,-22.2222222222222,down,down,-0.007637444542951766,1d,down,True,https://biztoc.com/x/6226d705b90990c1
+910c09849bbb4c64b8d5fc43ed62f390,SLV,2024-03-12T17:15:00+00:00,7.423193733096444,8.45410628019324,8.45410628019324,up,up,-0.002636265704652774,1d,down,False,https://theenterpriseleader.com/2024/03/12/first-trust-capital-strength-etf-nasdaqftcs-reaches-new-52-week-high-at-84-92.html
+4283034c10c544cdab660f7e2c73f9a9,BTC,2024-08-24T22:15:00+00:00,-7.39050075693922,-21.4285714285714,-21.4285714285714,down,down,-0.022842512079134417,1d,down,True,https://pda.kp.ru/online/news/5961144/
