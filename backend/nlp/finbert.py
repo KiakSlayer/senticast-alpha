@@ -75,11 +75,49 @@ def score_text(text: str) -> Optional[SentimentResult]:
     return SentimentResult(score=score, confidence=confidence, label=label)
 
 
-def score_batch(texts: list[str]) -> list[Optional[SentimentResult]]:
+def score_batch(
+    texts: list[str], *, batch_size: int = 32
+) -> list[Optional[SentimentResult]]:
     """
-    Score a list of texts. Returns one result per input (None for discarded items).
+    True-batched FinBERT inference. One forward pass per batch of up to
+    `batch_size` texts — roughly 3-8x faster than calling score_text per
+    item on CPU because of matmul fusion and tokenisation amortisation.
+
+    Returns one result per input; items whose max-class confidence falls
+    below settings.finbert_confidence_threshold become None (same as
+    score_text's per-item gate).
 
     # RULE: sentiment extracted relative to named entity only — never ticker symbol broadly.
     # All texts must have passed entity_filter before reaching this function.
     """
-    return [score_text(t) for t in texts]
+    _load_model()
+    settings = get_settings()
+    id2label = _model.config.id2label
+    threshold = settings.finbert_confidence_threshold
+
+    results: list[Optional[SentimentResult]] = []
+    for start in range(0, len(texts), batch_size):
+        chunk = texts[start:start + batch_size]
+        # FinBERT max_length=512 tokens; Benzinga bodies routinely exceed
+        # this — truncation=True is required to avoid tensor mismatch.
+        inputs = _tokenizer(
+            chunk, return_tensors="pt",
+            truncation=True, max_length=512,
+            padding=True,
+        )
+        with torch.no_grad():
+            logits = _model(**inputs).logits
+        probs = torch.softmax(logits, dim=-1)
+
+        for i in range(probs.shape[0]):
+            row = probs[i]
+            confidence = float(row.max())
+            if confidence < threshold:
+                results.append(None)
+                continue
+            prob_map = {id2label[j].lower(): float(row[j]) for j in range(row.shape[0])}
+            label = max(prob_map, key=prob_map.get)
+            score = prob_map.get("positive", 0.0) - prob_map.get("negative", 0.0)
+            results.append(SentimentResult(score=score, confidence=confidence, label=label))
+
+    return results

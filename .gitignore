@@ -50,8 +50,11 @@ Thumbs.db
 # Z-vs-price charts (chart_{asset}_{yyyymmdd}_{HHMM}.png) are excluded — they
 # balloon to 100k+ files on a full 2024 run.
 outputs/backtest/*.jsonl
+outputs/backtest/**/*.jsonl
 outputs/backtest/*.csv
+outputs/backtest/**/*.csv
 outputs/backtest/*.parquet
+outputs/backtest/**/*.parquet
 outputs/backtest/chart_GM_[0-9]*.png
 outputs/backtest/chart_F_[0-9]*.png
 outputs/backtest/chart_STLA_[0-9]*.png
@@ -74,6 +77,7 @@ data/corpus/seen_urls.db-shm
 data/corpus/seen_urls.db-wal
 data/corpus/gkg_checkpoint.jsonl
 data/corpus/gdelt_export_checkpoint.json
+data/corpus/benzinga_checkpoint.json
 
 # Claude Code backend tool state
 backend/.claude/

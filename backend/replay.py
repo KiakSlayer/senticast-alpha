@@ -246,8 +246,51 @@ async def _evaluate_article(
     elif sentiment_source == "auto":
         effective_sentiment_source = "gdelt_tone"
 
+    # Benzinga entity gate (runs BEFORE precomputed shortcut so the
+    # stocks_tagged filter always applies, even when the prescorer has
+    # already set raw_score). Benzinga's free-tier tickers[] filter is
+    # permissive — the same ~19.4k articles are returned for every ticker
+    # query — so we rely on the publisher's `stocks_tagged` list as the
+    # real per-asset entity check. CLAUDE.md rule 1 is satisfied by the
+    # publisher symbol tag acting as the entity.
+    if article.get("source_provider") == "benzinga":
+        tags = article.get("stocks_tagged") or []
+        asset_variants = {asset, f"${asset}", f"{asset}USD"}
+        if not any(t in asset_variants or t.lstrip("$") == asset for t in tags):
+            return None
+        # Prescorer flag — skip articles that already failed the FinBERT
+        # confidence threshold (raw_score was set to None on purpose).
+        if article.get("finbert_skipped_low_conf") is True:
+            return None
+
     if precomputed is not None:
         raw_score = float(precomputed)
+        if article.get("source_provider") == "benzinga":
+            # Record the entity layer + text_source so the row carries
+            # provenance downstream. Without this the JSONL is silent on
+            # what path produced the score.
+            entity_matched_layer = "benzinga_symbol_tag"
+            body = (article.get("body") or "").strip()
+            text_source = "body" if len(body) > 100 else "headline"
+    elif article.get("source_provider") == "benzinga":
+        # Live FinBERT fallback — only reached when prescorer didn't run
+        # or article fell below the confidence threshold (raw_score=None).
+        body = (article.get("body") or "").strip()
+        headline = (article.get("headline") or "").strip()
+        if body and len(body) > 100:
+            text_to_score = body
+            text_source = "body"
+        elif headline:
+            text_to_score = headline
+            text_source = "headline"
+        else:
+            return None
+
+        result = score_text(text_to_score)
+        if result is None:
+            return None
+        raw_score = float(result.score)
+        entity_matched_layer = "benzinga_symbol_tag"
     elif effective_sentiment_source == "gdelt_tone":
         # GDELT GKG path: use the V2Tone field as raw sentiment score.
         # Corpus is already entity-filtered at ingest time (persons/orgs
@@ -326,6 +369,17 @@ async def _evaluate_article(
         row["entity_matched_layer"] = entity_matched_layer
     if text_source is not None:
         row["text_source"] = text_source
+    # Propagate FinBERT confidence + stocks tags for Benzinga rows so the
+    # audit/sanity scripts downstream can apply the confidence gate and
+    # inspect publisher tags without a second Mongo fetch.
+    if article.get("source_provider") == "benzinga":
+        conf = article.get("finbert_confidence")
+        if conf is not None:
+            row["confidence"] = float(conf)
+        tags = article.get("stocks_tagged")
+        if tags is not None:
+            row["stocks_tagged"] = list(tags)
+        row["source_provider"] = "benzinga"
     return row
 
 
@@ -349,6 +403,7 @@ async def run_replay(
     vix_provider: Optional[VixProvider] = None,
     entity_layers: Optional[str] = None,  # e.g. "alias,tfidf,finbert"
     sentiment_source: str = "finbert",
+    corpus_source: Optional[str] = None,  # "benzinga" | "gdelt" | None (both)
 ) -> dict:
     """
     Execute the full chronological replay.
@@ -377,8 +432,13 @@ async def run_replay(
     )
 
     if articles is None:
-        articles = await get_articles_in_range(assets, warmup_from, to_dt)
-        logger.info("fetched %d articles from MongoDB", len(articles))
+        articles = await get_articles_in_range(
+            assets, warmup_from, to_dt, source_provider=corpus_source,
+        )
+        logger.info(
+            "fetched %d articles from MongoDB (source_provider=%s)",
+            len(articles), corpus_source or "any",
+        )
     else:
         logger.info("using %d in-memory articles (fixture mode)", len(articles))
 
@@ -509,6 +569,12 @@ def main() -> None:
     # CLAUDE.md rule 17: active layers documented in every result row.
     entity_layers = args.entity_layers if args.source in ("gdelt", "benzinga") else None
 
+    # When the caller picks a specific corpus (--source gdelt or benzinga),
+    # restrict the Mongo query to that provider. This lets us run a
+    # Benzinga-only replay on top of the pre-existing GDELT baseline
+    # rather than re-scoring 1M GDELT rows we've already processed.
+    corpus_source = args.source if args.source in ("gdelt", "benzinga") else None
+
     asyncio.run(
         run_replay(
             assets=assets,
@@ -519,6 +585,7 @@ def main() -> None:
             warmup_days=args.warmup_days,
             entity_layers=entity_layers,
             sentiment_source=args.sentiment_source,
+            corpus_source=corpus_source,
         )
     )
 

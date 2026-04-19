@@ -103,6 +103,7 @@ async def get_articles_in_range(
     asset_symbols: list[str],
     from_dt: datetime,
     to_dt: datetime,
+    source_provider: Optional[str] = None,
 ) -> list[dict]:
     """
     Return all articles in [from_dt, to_dt] for the given assets,
@@ -113,14 +114,25 @@ async def get_articles_in_range(
     reorder violates the no-lookahead invariant. (CLAUDE.md rule 9)
 
     Args:
-        asset_symbols: list of asset symbols to include (OR'd).
-        from_dt:       inclusive lower bound, UTC.
-        to_dt:         inclusive upper bound, UTC.
+        asset_symbols:   list of asset symbols to include (OR'd).
+        from_dt:         inclusive lower bound, UTC.
+        to_dt:           inclusive upper bound, UTC.
+        source_provider: optional filter — "benzinga" or "gdelt". When set,
+                         only articles whose `source_provider` matches are
+                         returned. GDELT GKG rows ingested before the
+                         Benzinga pivot have source_provider=None; to
+                         restrict to those, pass "gdelt" (we map that to
+                         `{$exists: false}` / `null`).
     """
     db = get_db()
-    query = {
+    query: dict = {
         "asset_symbol": {"$in": asset_symbols},
         "published_at": {"$gte": from_dt, "$lte": to_dt},
     }
+    if source_provider == "benzinga":
+        query["source_provider"] = "benzinga"
+    elif source_provider == "gdelt":
+        # GDELT rows were ingested without source_provider set.
+        query["source_provider"] = {"$in": [None, "gdelt"]}
     cursor = db.articles.find(query, sort=[("published_at", 1)])
     return [doc async for doc in cursor]

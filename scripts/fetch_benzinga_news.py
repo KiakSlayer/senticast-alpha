@@ -92,6 +92,13 @@ PAGE_SIZE = 100
 SLEEP_BETWEEN_REQUESTS = 1.0       # 1 req/sec — conservative free-tier pacing
 BACKOFF_ON_429_SECONDS = 30
 
+# Benzinga caps (pageSize x page) at 10,000 results per query window.
+# After that, further pages return HTTP 400. We chunk the date range so
+# each chunk stays under that cap. Default chunk = 30 days, which keeps
+# even the densest tickers (GM at ~670/month) well under 10k per chunk.
+DEFAULT_CHUNK_DAYS = 30
+HARD_RESULT_CAP = 10_000
+
 # ── HTML body sanitisation ──────────────────────────────────────────────
 
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -256,7 +263,7 @@ def _normalise_article(benzinga_item: dict, asset_symbol: str) -> Optional[dict]
 def _load_checkpoint() -> dict:
     if CHECKPOINT_PATH.exists():
         return json.loads(CHECKPOINT_PATH.read_text(encoding="utf-8"))
-    return {"completed_assets": [], "per_asset_stats": {}}
+    return {"completed_runs": {}, "per_asset_stats": {}}
 
 
 def _save_checkpoint(state: dict) -> None:
@@ -264,33 +271,66 @@ def _save_checkpoint(state: dict) -> None:
     CHECKPOINT_PATH.write_text(json.dumps(state, indent=2, default=str), encoding="utf-8")
 
 
+def _run_key(asset: str, date_from: str, date_to: str) -> str:
+    """Checkpoint key that separates different date ranges for the same asset."""
+    return f"{asset}|{date_from}|{date_to}"
+
+
 # ── Driver ──────────────────────────────────────────────────────────────
 
 
-async def fetch_asset(
-    token: str,
-    asset: str,
-    date_from: str,
-    date_to: str,
-) -> dict:
-    """Paginate through all Benzinga pages for one asset within the window."""
-    ticker = TICKER_MAP.get(asset, asset)
-    logger.info("[%s] starting fetch (ticker=%s, %s → %s)", asset, ticker, date_from, date_to)
+def _chunk_date_range(
+    date_from: str, date_to: str, chunk_days: int
+) -> list[tuple[str, str]]:
+    """
+    Yield (chunk_from, chunk_to) YYYY-MM-DD pairs covering [date_from, date_to]
+    in chunk_days-sized slices. Last chunk may be shorter.
+    """
+    dfrom = datetime.strptime(date_from, "%Y-%m-%d").date()
+    dto = datetime.strptime(date_to, "%Y-%m-%d").date()
+    chunks: list[tuple[str, str]] = []
+    cursor = dfrom
+    while cursor <= dto:
+        chunk_end = cursor + timedelta(days=chunk_days - 1)
+        if chunk_end > dto:
+            chunk_end = dto
+        chunks.append((cursor.strftime("%Y-%m-%d"), chunk_end.strftime("%Y-%m-%d")))
+        cursor = chunk_end + timedelta(days=1)
+    return chunks
 
-    stats = {"asset": asset, "pages": 0, "raw": 0, "kept": 0, "inserted": 0, "updated": 0}
+
+async def _fetch_asset_window(
+    token: str, asset: str, ticker: str,
+    chunk_from: str, chunk_to: str,
+) -> dict:
+    """Pull one (asset, date-chunk) combination. Stops cleanly at 10k cap."""
+    stats = {"chunk_from": chunk_from, "chunk_to": chunk_to,
+             "pages": 0, "raw": 0, "kept": 0, "inserted": 0, "updated": 0,
+             "hit_cap": False}
     page = 0
     seen_ids: set[int] = set()
 
     while True:
-        items, status = _fetch_page(token, ticker, date_from, date_to, page)
+        items, status = _fetch_page(token, ticker, chunk_from, chunk_to, page)
         stats["pages"] += 1
         stats["raw"] += len(items)
 
+        if status == 400:
+            # 10k-result cap hit mid-chunk — shouldn't happen with 30-day
+            # chunks for our universe, but surface it.
+            logger.warning(
+                "[%s %s..%s] 10k-cap hit at page=%d — shrink chunk_days next run",
+                asset, chunk_from, chunk_to, page,
+            )
+            stats["hit_cap"] = True
+            break
         if status != 200:
-            logger.error("[%s] aborted at page=%d with status=%d", asset, page, status)
+            logger.error(
+                "[%s %s..%s] aborted at page=%d status=%d",
+                asset, chunk_from, chunk_to, page, status,
+            )
             break
         if not items:
-            logger.info("[%s] empty page at page=%d — done", asset, page)
             break
 
         new_items = [it for it in items if it.get("id") not in seen_ids]
@@ -309,26 +349,65 @@ async def fetch_asset(
             stats["inserted"] += ins
             stats["updated"] += upd
 
-        if page % 5 == 0:
-            logger.info(
-                "[%s] page=%d raw=%d kept=%d inserted=%d updated=%d",
-                asset, page, stats["raw"], stats["kept"], stats["inserted"], stats["updated"],
-            )
-
         page += 1
         time.sleep(SLEEP_BETWEEN_REQUESTS)
-        # Safety: most free tiers cap historical depth; if we paginate past
-        # 500 pages for one asset something is wrong and we should stop.
+        # Defensive upper bound: if one chunk legitimately returned >10k
+        # items we'd have hit the 400 above, so 500 pages for a 30-day
+        # chunk is clearly a bug.
         if page > 500:
-            logger.warning("[%s] hit 500-page safety cap — stopping", asset)
+            logger.warning("[%s %s..%s] exceeded 500 pages — abort", asset, chunk_from, chunk_to)
             break
 
-    logger.info(
-        "[%s] DONE pages=%d raw=%d kept=%d inserted=%d updated=%d",
-        asset, stats["pages"], stats["raw"], stats["kept"],
-        stats["inserted"], stats["updated"],
-    )
     return stats
+
+
+async def fetch_asset(
+    token: str,
+    asset: str,
+    date_from: str,
+    date_to: str,
+    chunk_days: int = DEFAULT_CHUNK_DAYS,
+) -> dict:
+    """
+    Paginate through Benzinga for one asset across the full window, chunking
+    the date range into `chunk_days` slices so each stays under the 10k
+    pagination cap.
+    """
+    ticker = TICKER_MAP.get(asset, asset)
+    logger.info(
+        "[%s] starting fetch (ticker=%s, %s -> %s, chunk_days=%d)",
+        asset, ticker, date_from, date_to, chunk_days,
+    )
+
+    chunks = _chunk_date_range(date_from, date_to, chunk_days)
+    logger.info("[%s] %d date chunks", asset, len(chunks))
+
+    total = {"asset": asset, "pages": 0, "raw": 0, "kept": 0, "inserted": 0,
+             "updated": 0, "chunks_done": 0, "chunks_hit_cap": 0}
+
+    for chunk_from, chunk_to in chunks:
+        s = await _fetch_asset_window(token, asset, ticker, chunk_from, chunk_to)
+        total["pages"]    += s["pages"]
+        total["raw"]      += s["raw"]
+        total["kept"]     += s["kept"]
+        total["inserted"] += s["inserted"]
+        total["updated"]  += s["updated"]
+        total["chunks_done"] += 1
+        if s.get("hit_cap"):
+            total["chunks_hit_cap"] += 1
+        logger.info(
+            "[%s %s..%s] chunk done: pages=%d raw=%d kept=%d ins=%d upd=%d%s",
+            asset, chunk_from, chunk_to, s["pages"], s["raw"], s["kept"],
+            s["inserted"], s["updated"],
+            " (HIT 10k CAP — reduce chunk_days)" if s.get("hit_cap") else "",
+        )
+
+    logger.info(
+        "[%s] DONE chunks=%d pages=%d raw=%d kept=%d inserted=%d updated=%d cap_hits=%d",
+        asset, total["chunks_done"], total["pages"], total["raw"], total["kept"],
+        total["inserted"], total["updated"], total["chunks_hit_cap"],
+    )
+    return total
 
 
 async def main_async(args) -> int:
@@ -339,17 +418,32 @@ async def main_async(args) -> int:
         return 1
 
     checkpoint = _load_checkpoint() if args.resume else {
-        "completed_assets": [], "per_asset_stats": {}
+        "completed_runs": {}, "per_asset_stats": {}
     }
-    completed: set[str] = set(checkpoint.get("completed_assets", []))
+    # Accept both the old schema (list completed_assets) and the new
+    # (dict completed_runs keyed on asset|from|to). A plain --resume
+    # against an old checkpoint will continue to work.
+    completed_runs: dict = checkpoint.get("completed_runs") or {}
+    legacy_assets: set[str] = set(checkpoint.get("completed_assets") or [])
 
     for asset in args.assets:
-        if asset in completed:
-            logger.info("[%s] already completed per checkpoint — skipping", asset)
+        key = _run_key(asset, args.date_from, args.date_to)
+        if key in completed_runs:
+            logger.info("[%s] already completed for %s..%s — skipping", asset, args.date_from, args.date_to)
             continue
-        stats = await fetch_asset(token, asset, args.date_from, args.date_to)
+        if asset in legacy_assets and not args.force:
+            logger.info(
+                "[%s] legacy checkpoint flagged this asset (range unknown). "
+                "Re-fetching for %s..%s anyway — upserts are idempotent.",
+                asset, args.date_from, args.date_to,
+            )
+        stats = await fetch_asset(
+            token, asset, args.date_from, args.date_to,
+            chunk_days=args.chunk_days,
+        )
         checkpoint["per_asset_stats"][asset] = stats
-        checkpoint.setdefault("completed_assets", []).append(asset)
+        completed_runs[key] = stats
+        checkpoint["completed_runs"] = completed_runs
         _save_checkpoint(checkpoint)
 
     from db.mongo import close_client
@@ -370,8 +464,13 @@ def main() -> None:
     parser.add_argument("--from", dest="date_from", default="2025-01-01")
     parser.add_argument("--to",   dest="date_to",   default="2026-03-31")
     parser.add_argument("--assets", nargs="+", default=DEFAULT_ASSETS)
+    parser.add_argument("--chunk-days", type=int, default=DEFAULT_CHUNK_DAYS,
+                        help="Date-range chunk size in days. Reduce if any "
+                             "chunk reports HIT 10k CAP in the log.")
     parser.add_argument("--resume", action="store_true",
-                        help="Skip assets already in checkpoint.")
+                        help="Skip (asset, date_from, date_to) triples already in checkpoint.")
+    parser.add_argument("--force", action="store_true",
+                        help="Ignore legacy checkpoint entries that don't carry a date range.")
     args = parser.parse_args()
 
     rc = asyncio.run(main_async(args))
