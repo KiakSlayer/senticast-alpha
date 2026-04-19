@@ -42,16 +42,33 @@ async def load_asset(pool, asset: str, interval: str, from_dt: datetime) -> int:
     df = pd.read_parquet(parquet)
     df.index = pd.to_datetime(df.index, utc=True)
     df = df[df.index >= from_dt].copy()
-    df.columns = [c.lower() for c in df.columns]
 
-    if df.empty:
-        logger.info("%s %s: no rows after %s", asset, interval, from_dt.date())
+    # yfinance parquets carry BOTH titlecase ('Close', 'Open', ...) and
+    # lowercase ('close', 'open') columns — the titlecase side is often
+    # empty (NaN). A blind df.columns = [c.lower()] collides them, leaving
+    # itertuples to pick the NaN one. Prefer lowercase where present; else
+    # fall back to titlecase.
+    needed = ["open", "high", "low", "close", "volume"]
+    chosen: dict[str, str] = {}
+    for col in needed:
+        if col in df.columns and df[col].notna().any():
+            chosen[col] = col
+        elif col.capitalize() in df.columns and df[col.capitalize()].notna().any():
+            chosen[col] = col.capitalize()
+        else:
+            logger.warning("%s %s: no populated %s column — skipping", asset, interval, col)
+            return 0
+    use = df[[chosen[c] for c in needed]].rename(columns={chosen[c]: c for c in needed})
+    use = use.dropna(subset=["close"])  # rows without a real close are useless
+
+    if use.empty:
+        logger.info("%s %s: no non-null rows after %s", asset, interval, from_dt.date())
         return 0
 
     rows = [
-        (row.Index.to_pydatetime(), asset, float(row.open), float(row.high),
-         float(row.low), float(row.close), float(row.volume), interval)
-        for row in df.itertuples()
+        (ts.to_pydatetime(), asset, float(r.open), float(r.high),
+         float(r.low), float(r.close), float(r.volume), interval)
+        for ts, r in use.iterrows()
     ]
 
     await pool.executemany(

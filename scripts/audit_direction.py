@@ -1,35 +1,42 @@
 """
-audit_direction.py — Sign-inversion audit for high-|Z| shocks.
+audit_direction.py — Stratified direction audit for high-|Z| shocks.
 
-The bug hypothesis: for events with very large |Z| (e.g. GLD Z=-5.90,
-GM Z=-7.60), signed_CAR is coming out negative at 1h/4h/1d — i.e.
-prices move AGAINST the stored shock direction. That either means:
+Per reviewer feedback: n=6 over the full universe can't decide whether
+a signal works — it pools populations with opposite expected behavior
+(equities track sentiment, safe-havens invert in risk-on regimes).
+Expanded to:
 
-  (a) The direction label is inverted (raw_score sign → direction sign
-      path has a bug in s_surprise.py or shock_detector.py), OR
-  (b) The signal genuinely doesn't work on extreme-Z events (reversion),
-      in which case no code fix is warranted.
+    - default --top 50 (was 10) so each stratum has enough rows
+    - stratify by asset_class: equity (GM/F/STLA), metal (GLD/SLV),
+      crypto (BTC/ETH)
+    - stratify by vix_regime: risk-on (VIX<20), mid (20-30),
+      risk-off (>30)
+    - report agreement + median signed forward return per stratum,
+      not aggregate
+    - also report aggregate so aggregate-vs-stratified gap is visible
 
-This script distinguishes the two empirically.
+signed_ret_bps is the directional return in basis points:
+    signed_ret_bps = 10,000 * shock_sign * log_return
+    where shock_sign = +1 if direction=='up' else -1.
 
-For the top 10 non-suppressed events by |Z|:
-    raw_score           (GDELT V2Tone or FinBERT — whichever the replay used)
-    shock_direction     (the label persisted in fired_shocks.jsonl)
-    expected_direction  (sign of raw_score: raw>0 → 'up', else 'down')
-    ret_1h              (close/close log return over +1h window, or
-                         +1d if 1h bars unavailable — spec allows for 2023)
-    agrees              (shock_direction matches sign(ret) — did the
-                         signal correctly predict the price move)
+A stratum with agreement ~50% but median signed_ret_bps > 0 AND a
+t-stat > 2 on signed_ret_bps is economically real: noisy direction
+call, but positive expected value. Direction agreement alone is NOT
+the verdict — signed CAR magnitude is.
 
-Output: outputs/audit/direction_audit.csv
+raw_vs_dir_mismatches remains reported: if nonzero, direction
+assignment (Z-sign convention) has decoupled from raw_score sign — a
+code bug to investigate. Benzinga's FinBERT scores are in [-1,+1] with
+tight baselines, so mismatches can occur when raw_score is positive
+but below a tighter positive baseline (Z negative → direction down).
+That is semantically correct, not a bug, but worth flagging.
 
-If overall agreement < 80% → prints a halt banner naming the likely
-inversion site so the caller knows where to look before patching.
+Output: outputs/audit/direction_audit.csv + per-stratum summary
+printed to stdout.
 
-Prices are read from data/prices/{asset}_{interval}.parquet (1h first,
-falls back to 1d). yfinance is the data source for that cache per the
-project stack — we don't hit the network from this script. Assets:
-GM, F, STLA, GLD, SLV, BTC, ETH.
+Prices: data/prices/{asset}_{interval}.parquet (1h first, daily
+fallback). yfinance is the data source for that cache per the project
+stack — we don't hit the network.
 """
 from __future__ import annotations
 
@@ -57,6 +64,28 @@ OUT_DIR = REPO_ROOT / "outputs" / "audit"
 OUT_PATH = OUT_DIR / "direction_audit.csv"
 
 ASSETS = {"GM", "F", "STLA", "GLD", "SLV", "BTC", "ETH"}
+
+# Asset class map — drives stratification.
+ASSET_CLASS: dict[str, str] = {
+    "GM":   "equity",
+    "F":    "equity",
+    "STLA": "equity",
+    "GLD":  "metal",
+    "SLV":  "metal",
+    "BTC":  "crypto",
+    "ETH":  "crypto",
+}
+
+
+def _vix_regime(vix: Optional[float]) -> str:
+    """CLAUDE.md thresholds: <20 risk-on, 20-30 mid, >30 risk-off. None → unknown."""
+    if vix is None:
+        return "unknown"
+    if vix < 20:
+        return "risk_on"
+    if vix > 30:
+        return "risk_off"
+    return "mid"
 
 
 def _load_prices(asset: str, interval: str) -> Optional[pd.DataFrame]:
@@ -123,6 +152,73 @@ def _direction_of(value: float) -> str:
     return "up" if value > 0 else "down"
 
 
+def _median(xs: list[float]) -> Optional[float]:
+    if not xs:
+        return None
+    s = sorted(xs)
+    n = len(s)
+    if n % 2:
+        return s[n // 2]
+    return 0.5 * (s[n // 2 - 1] + s[n // 2])
+
+
+def _tstat(xs: list[float]) -> Optional[float]:
+    """One-sample t-stat vs zero. None if n<2 or variance=0."""
+    n = len(xs)
+    if n < 2:
+        return None
+    mean = sum(xs) / n
+    var = sum((x - mean) ** 2 for x in xs) / (n - 1)
+    if var <= 0:
+        return None
+    se = (var / n) ** 0.5
+    return mean / se if se > 0 else None
+
+
+def _print_stratum_table(rows: list[dict], groupings: list[tuple[str, list[str]]]) -> None:
+    """Print a per-stratum table: n, agree_rate, median_signed_bps, t_stat."""
+    print("\n" + "=" * 94)
+    print(f"{'stratum':<32}  {'n':>4}  {'n_valid':>7}  {'agree%':>7}  "
+          f"{'median_bps':>11}  {'mean_bps':>9}  {'t_stat':>7}")
+    print("-" * 94)
+
+    def _row(label: str, group_rows: list[dict]) -> None:
+        n = len(group_rows)
+        valid = [r for r in group_rows if r.get("ret_fwd") is not None]
+        n_valid = len(valid)
+        agrees = [r for r in valid if r["agrees"]]
+        agree_rate = (len(agrees) / n_valid * 100.0) if n_valid else 0.0
+        bps = [10_000.0 * _signed_log(r) for r in valid]
+        med = _median(bps)
+        mean = sum(bps) / len(bps) if bps else None
+        t = _tstat(bps)
+        print(
+            f"{label:<32}  {n:>4}  {n_valid:>7}  "
+            f"{agree_rate:>6.1f}%  "
+            f"{(f'{med:+.1f}' if med is not None else '—'):>11}  "
+            f"{(f'{mean:+.1f}' if mean is not None else '—'):>9}  "
+            f"{(f'{t:+.2f}' if t is not None else '—'):>7}"
+        )
+
+    _row("ALL", rows)
+    print("-" * 94)
+    for axis_name, axis_values in groupings:
+        for v in axis_values:
+            subset = [r for r in rows if r.get(axis_name) == v]
+            if subset:
+                _row(f"{axis_name}={v}", subset)
+    print("=" * 94)
+
+
+def _signed_log(row: dict) -> float:
+    """signed_log_return = shock_sign * log_return. Zero if missing."""
+    ret = row.get("ret_fwd")
+    if ret is None:
+        return 0.0
+    sign = 1.0 if row.get("shock_direction") == "up" else -1.0
+    return sign * float(ret)
+
+
 def audit(events_path: Path, top_n: int = 10) -> dict:
     if not events_path.exists():
         raise SystemExit(
@@ -169,9 +265,16 @@ def audit(events_path: Path, top_n: int = 10) -> dict:
             if agrees:
                 agrees_n += 1
 
+        vix = r.get("vix_at_ts")
+        regime = _vix_regime(vix if vix is None else float(vix))
+        asset_class = ASSET_CLASS.get(asset, "unknown")
+
         out_rows.append({
             "event_id": r.get("cluster_id") or r.get("source_url"),
             "asset": asset,
+            "asset_class": asset_class,
+            "vix_at_ts": vix,
+            "vix_regime": regime,
             "ts": ts.isoformat(),
             "Z": z,
             "raw_score": raw,
@@ -191,7 +294,8 @@ def audit(events_path: Path, top_n: int = 10) -> dict:
         writer = csv.DictWriter(
             f,
             fieldnames=[
-                "event_id", "asset", "ts", "Z", "raw_score", "finbert_score",
+                "event_id", "asset", "asset_class", "vix_at_ts", "vix_regime",
+                "ts", "Z", "raw_score", "finbert_score",
                 "shock_direction", "expected_direction",
                 "ret_fwd", "ret_resolution", "ret_direction",
                 "agrees", "source_url",
@@ -200,6 +304,38 @@ def audit(events_path: Path, top_n: int = 10) -> dict:
         writer.writeheader()
         for row in out_rows:
             writer.writerow(row)
+
+    # Stratified summary tables — this is the real verdict instrument.
+    _print_stratum_table(
+        out_rows,
+        groupings=[
+            ("asset_class", ["equity", "metal", "crypto"]),
+            ("vix_regime", ["risk_on", "mid", "risk_off", "unknown"]),
+        ],
+    )
+
+    # Cross-stratum cells: asset_class × vix_regime (only if we have enough rows).
+    print("\nCross-strata (asset_class × vix_regime):")
+    print(f"{'asset_class':<12} {'regime':<10} {'n':>4} {'agree%':>7} "
+          f"{'median_bps':>11} {'t_stat':>7}")
+    print("-" * 54)
+    for ac in ("equity", "metal", "crypto"):
+        for vr in ("risk_on", "mid", "risk_off"):
+            subset = [r for r in out_rows if r["asset_class"] == ac and r["vix_regime"] == vr]
+            if not subset:
+                continue
+            valid = [r for r in subset if r.get("ret_fwd") is not None]
+            n_valid = len(valid)
+            agree_rate = (sum(1 for r in valid if r["agrees"]) / n_valid * 100.0) if n_valid else 0.0
+            bps = [10_000.0 * _signed_log(r) for r in valid]
+            med = _median(bps)
+            t = _tstat(bps)
+            print(
+                f"{ac:<12} {vr:<10} {len(subset):>4} "
+                f"{(f'{agree_rate:.1f}%' if n_valid else '—'):>7} "
+                f"{(f'{med:+.1f}' if med is not None else '—'):>11} "
+                f"{(f'{t:+.2f}' if t is not None else '—'):>7}"
+            )
 
     agreement = (agrees_n / valid_n) if valid_n else 0.0
     logger.info(
@@ -257,7 +393,8 @@ def main() -> None:
         default=str(REPO_ROOT / "outputs" / "backtest" / "fired_shocks.unique.jsonl"),
         help="Path to the deduped unique-events JSONL.",
     )
-    parser.add_argument("--top", type=int, default=10)
+    parser.add_argument("--top", type=int, default=50,
+                        help="Top N events by |Z| to audit (default 50 for statistical power).")
     args = parser.parse_args()
     summary = audit(Path(args.events), top_n=args.top)
     print(json.dumps(summary, indent=2, default=str))
