@@ -35,19 +35,24 @@ EQUITY_ASSETS = {"GM", "F", "STLA"}
 # Assets with no earnings — blackout never applies
 NO_EARNINGS_ASSETS = {"BTC", "ETH", "GLD", "SLV"}
 
-# Hardcoded 2023–2025 quarterly earnings dates as a reliable fallback.
-# Used when yfinance fails (e.g., lxml not installed).
-# Sourced from public filings / investor relations pages.
+# Hardcoded 2023–2026 quarterly earnings dates as a reliable fallback.
+# Used when yfinance fails (e.g., lxml not installed) or returns partial data.
+# GM + F dates sourced from yfinance (verified 2026-04-21).
+# STLA historical dates sourced from public filings / investor relations pages;
+# STLA 2025+ actuals not present here because yfinance doesn't return them
+# and this fallback refuses to guess. See load_calendar merge logic.
 _FALLBACK_DATES: dict[str, list[str]] = {
     "GM": [
         "2023-01-31", "2023-04-25", "2023-07-25", "2023-10-24",
         "2024-01-30", "2024-04-23", "2024-07-23", "2024-10-22",
-        "2025-01-28",
+        "2025-01-28", "2025-04-29", "2025-07-22", "2025-10-21",
+        "2026-01-27",
     ],
     "F": [
         "2023-02-02", "2023-05-02", "2023-07-27", "2023-10-26",
         "2024-02-06", "2024-04-24", "2024-07-24", "2024-10-28",
-        "2025-02-05",
+        "2025-02-05", "2025-05-05", "2025-07-30", "2025-10-23",
+        "2026-02-10",
     ],
     "STLA": [
         "2023-02-23", "2023-07-27", "2023-10-26",
@@ -66,12 +71,13 @@ _calendar: dict[str, list[str]] | None = None
 def _fetch_from_yfinance(assets: list[str]) -> dict[str, list[str]]:
     """Fetch earnings dates via yfinance for the given equity assets."""
     import yfinance as yf  # yfinance: backtesting only. Replace with Polygon.io for production.
+    import pandas as pd
 
     result: dict[str, list[str]] = {}
     for asset in assets:
         try:
             ticker = yf.Ticker(asset)
-            df = ticker.get_earnings_dates(limit=20)
+            df = ticker.get_earnings_dates(limit=40)
             if df is None or df.empty:
                 logger.warning("no earnings dates for %s", asset)
                 result[asset] = []
@@ -122,13 +128,26 @@ def load_calendar(force_refresh: bool = False) -> dict[str, list[str]]:
     logger.info("fetching earnings dates from yfinance for %s", sorted(EQUITY_ASSETS))
     calendar = _fetch_from_yfinance(sorted(EQUITY_ASSETS))
 
-    # If yfinance returned empty dates for any asset, fall back to hardcoded dates
+    # Union yfinance results with the hardcoded fallback rather than
+    # replace-on-empty. yfinance coverage of STLA (European issuer,
+    # semi-annual reports) is sparse and often returns only a future
+    # estimate — replacing would wipe historical dates. Union preserves
+    # the fallback while picking up any fresh dates yfinance provides.
     for asset in sorted(EQUITY_ASSETS):
-        if not calendar.get(asset):
+        yf_dates = set(calendar.get(asset, []))
+        fallback_dates = set(_FALLBACK_DATES.get(asset, []))
+        merged = sorted(yf_dates | fallback_dates)
+        if not yf_dates:
             logger.warning(
-                "yfinance returned no dates for %s — using hardcoded fallback", asset
+                "yfinance returned no dates for %s — using hardcoded fallback only",
+                asset,
             )
-            calendar[asset] = _FALLBACK_DATES.get(asset, [])
+        elif not yf_dates <= fallback_dates and not fallback_dates <= yf_dates:
+            logger.info(
+                "merged %d yfinance + %d fallback dates for %s → %d unique",
+                len(yf_dates), len(fallback_dates), asset, len(merged),
+            )
+        calendar[asset] = merged
 
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
     CACHE_PATH.write_text(json.dumps(calendar, indent=2), encoding="utf-8")

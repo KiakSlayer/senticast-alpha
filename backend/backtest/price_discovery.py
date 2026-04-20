@@ -243,12 +243,18 @@ def _compute_car_5min(
     if t0_idx is None:
         t0_idx = len(ts_used)
 
-    # Cumulative sum from the start
+    # Zero-reset CAR at t=0: pre-event bars plot at 0 by event-study
+    # convention so the post-event curve reads 0 → CAR_peak directly.
+    # (Previously cumsum'd from window start, which bled pre-event
+    # abnormal returns into the post-event discovery curve.)
     car: list[float] = []
     cumsum = 0.0
-    for a in abn:
-        cumsum += a
-        car.append(cumsum)
+    for i, a in enumerate(abn):
+        if i < t0_idx:
+            car.append(0.0)
+        else:
+            cumsum += a
+            car.append(cumsum)
 
     # Minutes relative to t0
     minutes_rel = [
@@ -336,6 +342,9 @@ def _make_chart(
     alpha_info: dict,
     data_label: str,
     output_path: Path,
+    pre_minutes: int = 60,
+    post_minutes: int = 180,
+    bar_interval_label: str = "5min bars",
 ) -> None:
     """
     Generate price discovery chart at 150 DPI.
@@ -352,7 +361,18 @@ def _make_chart(
 
     car_pct = [c * 100 for c in car]
 
-    ax.plot(minutes, car_pct, color="steelblue", linewidth=2, label="CAR", zorder=3)
+    # Anchor the curve at (0, 0) by event-study convention so the visual
+    # reads "0% → CAR_peak%" directly, regardless of whether the log-return
+    # computation retained any pre-event bars. Only prepend if the first
+    # plotted point is strictly post-event.
+    if minutes and minutes[0] > 0:
+        plot_minutes = [0] + list(minutes)
+        plot_car_pct = [0.0] + car_pct
+    else:
+        plot_minutes = minutes
+        plot_car_pct = car_pct
+
+    ax.plot(plot_minutes, plot_car_pct, color="steelblue", linewidth=2, label="CAR", zorder=3)
     ax.axvline(x=0, color="red", linestyle="--", linewidth=1.5,
                label="Senticast fires", zorder=4)
 
@@ -397,7 +417,9 @@ def _make_chart(
         f"Price Discovery — {asset} {direction} shock {t0_str}",
         fontsize=13, fontweight="bold",
     )
-    ax.set_xlim(min(minutes) if minutes else -60, max(minutes) if minutes else 180)
+    # Always show the full requested window so t=0 (Senticast fires) is
+    # visible even when data is sparse (e.g. 1h fallback = 3-4 bars).
+    ax.set_xlim(-pre_minutes - 5, post_minutes + 5)
     ax.axhline(y=0, color="black", linewidth=0.5, alpha=0.4)
     ax.legend(fontsize=9, loc="upper left")
     ax.grid(True, alpha=0.3)
@@ -410,7 +432,7 @@ def _make_chart(
     )
     fig.text(
         0.5, 0.01,
-        f"5min bars. Beta on daily [t0-70d, t0-10d]. {data_label}. "
+        f"{bar_interval_label}. Beta on daily [t0-70d, t0-10d]. {data_label}. "
         "yfinance: backtest only. (CLAUDE.md rule 16)",
         ha="center", fontsize=8, color="gray",
     )
@@ -514,8 +536,22 @@ def run_price_discovery(
 
         alpha_info = _detect_alpha_window(car, minutes)
 
+        # Bar-interval label must match the actual data source, not the
+        # requested `--interval`. When 1h parquet fallback kicks in for
+        # events > 60 days old, the footer must say so — a "5min bars"
+        # claim on 3-point curves would mislead reviewers.
+        bar_interval_label = (
+            "1h bars (5min unavailable — event > 60d old)"
+            if "1h cache" in data_label
+            else f"{interval} bars"
+        )
+
         output_path = output_dir / f"chart_discovery_{asset}_{date_str}.png"
-        _make_chart(car, minutes, event, alpha_info, data_label, output_path)
+        _make_chart(
+            car, minutes, event, alpha_info, data_label, output_path,
+            pre_minutes=60, post_minutes=180,
+            bar_interval_label=bar_interval_label,
+        )
 
         result = {
             "asset": asset,
