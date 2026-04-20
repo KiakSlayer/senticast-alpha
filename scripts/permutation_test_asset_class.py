@@ -38,6 +38,8 @@ from pathlib import Path
 from typing import Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys; _sys.path.insert(0, str(REPO_ROOT / "backend"))
+from backtest.paths import benzinga as _b, shared as _s  # noqa: E402
 
 ASSETS_7 = ["GM", "F", "STLA", "GLD", "SLV", "BTC", "ETH"]
 OBSERVED_MAP = {
@@ -135,9 +137,9 @@ def test_stat(class_tstats: dict[str, Optional[float]]) -> float:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--car", default=str(REPO_ROOT / "outputs/backtest/benzinga/car_results.csv"))
+        "--car", default=str(_b.car_results))
     parser.add_argument("--horizon", choices=["1h", "4h", "1d"], default="1h")
-    parser.add_argument("--out", default=str(REPO_ROOT / "outputs/audit/permutation_asset_class.json"))
+    parser.add_argument("--out", default=str(_s.permutation_result))
     args = parser.parse_args()
 
     events = load_car(Path(args.car), args.horizon)

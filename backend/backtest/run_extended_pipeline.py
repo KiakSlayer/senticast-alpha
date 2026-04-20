@@ -21,15 +21,17 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
+
 logger = logging.getLogger("extended_pipeline")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-EXTENDED_DIR   = Path("outputs/backtest/extended")
-BACKTEST_DIR   = Path("outputs/backtest")
-EVENTS_PATH    = EXTENDED_DIR / "backtest_events.jsonl"
-SHOCKS_PATH    = EXTENDED_DIR / "fired_shocks.jsonl"
-MAIN_EVENTS    = BACKTEST_DIR / "backtest_events.jsonl"
-MAIN_SHOCKS    = BACKTEST_DIR / "fired_shocks.jsonl"
+EXTENDED_DIR = _g.extended_dir("primary")
+BACKTEST_DIR = _g.base
+EVENTS_PATH  = _g.extended_events("primary")
+SHOCKS_PATH  = _g.extended_shocks("primary")
+MAIN_EVENTS  = _g.events_jsonl
+MAIN_SHOCKS  = _g.fired_shocks
 
 ENV = {
     **os.environ,
@@ -87,7 +89,7 @@ def main() -> None:
     rc = run(
         [PYTHON, "-m", "backtest.ic",
          "--events", str(MAIN_EVENTS),
-         "--output", str(BACKTEST_DIR / "ic_results.json"),
+         "--output", str(_g.ic_results),
          "--intervals", "1h", "4h", "1d"],
         "IC computation", dry
     )
@@ -98,7 +100,7 @@ def main() -> None:
     rc = run(
         [PYTHON, "-m", "backtest.granger",
          "--events", str(MAIN_EVENTS),
-         "--output", str(BACKTEST_DIR / "granger_results.json")],
+         "--output", str(_g.granger_results)],
         "Granger causality", dry
     )
     if rc != 0:

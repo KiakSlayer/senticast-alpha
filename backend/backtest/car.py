@@ -44,6 +44,7 @@ from typing import Any, Awaitable, Callable, Optional
 # Ensure `backend` is on sys.path when invoked as `python -m backtest.car`
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
 import json as _json  # avoid name shadowing in loops
 
 from backtest.earnings_cal import is_earnings_blackout
@@ -469,13 +470,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    fired_path = Path("outputs/backtest/fired_shocks.jsonl")
-    output_path = Path("outputs/backtest/car_results.csv")
+    fired_path = _g.fired_shocks
+    output_path = _g.car_results
 
     price_fetcher: Optional[PriceFetcher] = None
     if args.fixture:
         from backtest.fixtures import load_market_parquet_fetcher
-        parquet_path = Path("outputs/backtest/fixture_market.parquet")
+        parquet_path = _g.fixture_parquet
         if not parquet_path.exists():
             logger.error(
                 "fixture parquet not found at %s — run `python backend/replay.py --fixture` first",

@@ -56,12 +56,14 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
+from backtest.paths import gdelt as _g, shared as _s  # noqa: E402
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("audit_direction")
 
 PRICES_DIR = REPO_ROOT / "data" / "prices"
-OUT_DIR = REPO_ROOT / "outputs" / "audit"
-OUT_PATH = OUT_DIR / "direction_audit.csv"
+OUT_DIR  = _s.audit
+OUT_PATH = _s.direction_audit
 
 ASSETS = {"GM", "F", "STLA", "GLD", "SLV", "BTC", "ETH"}
 
@@ -390,7 +392,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="audit_direction")
     parser.add_argument(
         "--events",
-        default=str(REPO_ROOT / "outputs" / "backtest" / "fired_shocks.unique.jsonl"),
+        default=str(_g.fired_shocks_unique),
         help="Path to the deduped unique-events JSONL.",
     )
     parser.add_argument("--top", type=int, default=50,

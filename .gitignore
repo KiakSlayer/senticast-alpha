@@ -45,10 +45,11 @@ Thumbs.db
 *.key
 *.crt
 
-# Backtest generated outputs — jsonl/csv/parquet are regenerated each run
-# Submission charts (chart_aggregate_car.png) are tracked by name; per-event
-# Z-vs-price charts (chart_{asset}_{yyyymmdd}_{HHMM}.png) are excluded — they
-# balloon to 100k+ files on a full 2024 run.
+# Backtest generated outputs — jsonl/csv/parquet are regenerated each run.
+# Path registry layout (outputs/{corpus}/{date-range}/{events,results,charts,
+# ablation,extended}/) — legacy outputs/backtest/ kept for historical refs.
+#
+# Legacy outputs/backtest/ (pre-reorganization)
 outputs/backtest/*.jsonl
 outputs/backtest/**/*.jsonl
 outputs/backtest/*.csv
@@ -62,6 +63,34 @@ outputs/backtest/chart_BTC_[0-9]*.png
 outputs/backtest/chart_ETH_[0-9]*.png
 outputs/backtest/chart_GLD_[0-9]*.png
 outputs/backtest/chart_SLV_[0-9]*.png
+
+# Corpus-structured outputs: events + raw CARs + extended/ablation runs are
+# regenerated from the corpus. Only small summary JSONs and submission-quality
+# charts belong in git.
+outputs/*/*/events/*.jsonl
+outputs/*/*/events/*.parquet
+outputs/*/*/results/car_results.csv
+outputs/*/*/results/*.parquet
+outputs/*/*/extended/
+outputs/*/*/ablation/
+
+# Per-asset chart dirs (many PNGs each) — exclude everything under charts/
+# EXCEPT the Phase 3 analysis subdirs (cohort, events, timeline, monotonicity).
+outputs/*/*/charts/*/
+!outputs/*/*/charts/cohort/
+!outputs/*/*/charts/events/
+!outputs/*/*/charts/timeline/
+!outputs/*/*/charts/monotonicity/
+outputs/*/*/charts/chart_*_[0-9]*.png
+
+# Large archive binaries (full-corpus backups) — MANIFEST.txt still tracked.
+outputs/archive/**/*.jsonl
+outputs/archive/**/*.jsonl.*
+outputs/archive/**/*.parquet
+outputs/archive/**/*.csv
+
+# Per-event intraday cache — regenerated lazily by Polygon prefill.
+data/prices/intraday_cache/
 
 # Claude Code per-project run state
 .claude-work/

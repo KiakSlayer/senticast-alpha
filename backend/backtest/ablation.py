@@ -42,6 +42,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g, shared as _s  # noqa: E402
+
 # ── Reproducibility ─────────────────────────────────────────────────────
 random.seed(42)
 np.random.seed(42)
@@ -55,11 +57,11 @@ LAYER_CONFIGS = [
     ("alias,tfidf,finbert", "Run C — Layers 1+2+3: full hybrid"),
 ]
 
-DEFAULT_ASSETS    = ["GM", "F", "STLA", "BTC", "ETH", "GLD", "SLV"]
-EVENTS_PATH       = Path("outputs/backtest/backtest_events.jsonl")
-ABLATION_OUT      = Path("outputs/backtest/ablation_results.json")
-TABLE_PNG_OUT     = Path("outputs/submission/ablation_table.png")
-TABLE_TEX_OUT     = Path("outputs/submission/ablation_table.tex")
+DEFAULT_ASSETS = ["GM", "F", "STLA", "BTC", "ETH", "GLD", "SLV"]
+EVENTS_PATH    = _g.events_jsonl
+ABLATION_OUT   = _g.ablation_results
+TABLE_PNG_OUT  = _s.ablation_table_png
+TABLE_TEX_OUT  = _s.ablation_table_tex
 
 
 # ── Count entities captured per layer config ────────────────────────────
@@ -118,7 +120,7 @@ async def _run_ic_for_layers(
     from replay import run_replay
     from backtest.ic import run_ic
 
-    tmp_dir = Path(f"outputs/backtest/ablation_{layer_config.replace(',', '_')}")
+    tmp_dir = _g.ablation_dir(layer_config)
     tmp_events = tmp_dir / "backtest_events.jsonl"
     tmp_ic = tmp_dir / "ic_results.json"
 
@@ -128,7 +130,7 @@ async def _run_ic_for_layers(
     # When pre-computed events and IC results exist, skip replay + IC entirely —
     # MongoDB and TimescaleDB are not required, and all three layer configs
     # produce identical results for GDELT (correct per ADR-008).
-    main_ic_path = Path("outputs/backtest/ic_results.json")
+    main_ic_path = _g.ic_results
     if EVENTS_PATH.exists() and EVENTS_PATH.stat().st_size > 100_000 and main_ic_path.exists():
         logger.warning(
             "ADR-008: GDELT corpus has no article text; "
@@ -178,7 +180,7 @@ async def _run_ic_for_layers(
 
 def _granger_p_1h_lag1(events_path: Path, assets: list[str]) -> dict[str, Optional[float]]:
     """Extract Granger p-value at 1h lag=1 for each asset from granger_results.json."""
-    granger_path = Path("outputs/backtest/granger_results.json")
+    granger_path = _g.granger_results
     if not granger_path.exists():
         return {a: None for a in assets}
     try:
@@ -352,10 +354,7 @@ async def run_ablation(
         ic_by_asset = await _run_ic_for_layers(layer_config, assets, from_dt, to_dt)
 
         # Count per-config captures directly from the events the replay just emitted.
-        tmp_events_path = (
-            Path(f"outputs/backtest/ablation_{layer_config.replace(',', '_')}")
-            / "backtest_events.jsonl"
-        )
+        tmp_events_path = _g.ablation_events(layer_config)
         captures: dict[str, dict] = {}
         # Fall back to the main pre-computed events when the per-config run
         # produced an empty file (ADR-008: MongoDB unavailable / GDELT corpus).

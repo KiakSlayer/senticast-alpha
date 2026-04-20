@@ -1,0 +1,9 @@
+Archived: 2026-04-20T10:26:04.916140 UTC
+Contents: backup files from the pre-reorganization outputs/backtest/ layout.
+
+backtest_events.jsonl.v2024_bak
+  GDELT 2023-01-04 → 2024-12-31 corpus snapshot.
+  Backed up before the Jan 2023 → Apr 2026 extended replay was promoted.
+
+fired_shocks.jsonl.benzinga_tmp
+  Stray temporary file from a Benzinga pilot run; not part of any final result.

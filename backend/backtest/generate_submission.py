@@ -44,6 +44,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g, shared as _s  # noqa: E402
+
 # ── Reproducibility ─────────────────────────────────────────────────────
 random.seed(42)
 np.random.seed(42)
@@ -51,8 +53,8 @@ np.random.seed(42)
 logger = logging.getLogger("backtest.generate_submission")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-BACKTEST_DIR   = Path("outputs/backtest")
-SUBMISSION_DIR = Path("outputs/submission")
+BACKTEST_DIR   = _g.results_dir
+SUBMISSION_DIR = _s.submission
 
 ASSETS = ["GM", "F", "STLA", "BTC", "ETH", "GLD", "SLV"]
 INTERVALS = ["1h", "4h", "1d"]
@@ -205,7 +207,7 @@ def _make_ic_table(ic_path: Path, output_dir: Path) -> None:
 
 def _copy_best_discovery_chart(output_dir: Path) -> None:
     """Copy the best price discovery chart (highest abs signed_CAR_1h) to submission."""
-    best_events_path = BACKTEST_DIR / "best_events.json"
+    best_events_path = _g.best_events
     if not best_events_path.exists():
         logger.warning("best_events.json not found — skipping Figure 2")
         return
@@ -220,7 +222,7 @@ def _copy_best_discovery_chart(output_dir: Path) -> None:
     # Look for any chart_discovery file for this asset
     candidates = sorted(output_dir.glob(f"chart_discovery_{asset}_*.png"))
     if not candidates:
-        candidates = sorted(BACKTEST_DIR.glob(f"chart_discovery_{asset}_*.png"))
+        candidates = sorted(_g.charts_asset_dir(asset).glob(f"chart_discovery_{asset}_*.png"))
     if candidates:
         src = candidates[0]
         dst = output_dir / f"chart_discovery_{asset}_{t0_str}.png"
@@ -235,7 +237,7 @@ def _copy_best_discovery_chart(output_dir: Path) -> None:
 
 def _copy_aggregate_car(output_dir: Path) -> None:
     """Copy or link the aggregate CAR chart."""
-    src = BACKTEST_DIR / "chart_aggregate_car.png"
+    src = _g.chart_aggregate_car
     if not src.exists():
         logger.warning("chart_aggregate_car.png not found — skipping Figure 3")
         return
@@ -356,7 +358,7 @@ def _copy_ablation_outputs(output_dir: Path) -> None:
         if src.exists():
             logger.info("Figure 5 ablation %s already in submission dir", fname)
         else:
-            fallback = BACKTEST_DIR / fname
+            fallback = _g.results_dir / fname
             if fallback.exists():
                 shutil.copy2(fallback, output_dir / fname)
                 logger.info("Figure 5 ablation %s copied → %s", fname, output_dir / fname)
@@ -372,8 +374,8 @@ def _make_event_registry(output_dir: Path) -> None:
     Columns: date, event, asset, z_score, direction, signed_CAR_1h,
              signed_CAR_4h, signed_CAR_1d, hit, text_source.
     """
-    car_path    = BACKTEST_DIR / "car_results.csv"
-    shocks_path = BACKTEST_DIR / "fired_shocks.jsonl"
+    car_path    = _g.car_results
+    shocks_path = _g.fired_shocks
 
     if not car_path.exists() or not shocks_path.exists():
         logger.warning("car_results.csv or fired_shocks.jsonl missing — skipping Table 1")
@@ -436,10 +438,10 @@ def main() -> None:
 
     logger.info("generate_submission | output_dir=%s", output_dir)
 
-    _make_ic_table(BACKTEST_DIR / "ic_results.json", output_dir)
+    _make_ic_table(_g.ic_results, output_dir)
     _copy_best_discovery_chart(output_dir)
     _copy_aggregate_car(output_dir)
-    _make_granger_table(BACKTEST_DIR / "granger_results.json", output_dir)
+    _make_granger_table(_g.granger_results, output_dir)
     _copy_ablation_outputs(output_dir)
     _make_event_registry(output_dir)
 

@@ -34,6 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from features.dedup import dedup_shocks  # noqa: E402
+from backtest.paths import gdelt as _g  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("redup_backfill")
@@ -93,7 +94,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="redup_backfill")
     parser.add_argument(
         "--input",
-        default=str(REPO_ROOT / "outputs" / "backtest" / "fired_shocks.jsonl"),
+        default=str(_g.fired_shocks),
         help="Path to fired_shocks.jsonl.",
     )
     args = parser.parse_args()

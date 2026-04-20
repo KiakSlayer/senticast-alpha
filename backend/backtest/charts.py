@@ -36,6 +36,7 @@ from typing import Any, Awaitable, Callable, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
 import matplotlib
 matplotlib.use("Agg")  # headless — no GUI
 import matplotlib.pyplot as plt
@@ -151,7 +152,9 @@ async def _chart_event(
     fig.autofmt_xdate()
     fig.tight_layout(rect=(0, 0.07 if footer_text else 0.04, 1, 1))
 
-    out_path = output_dir / f"chart_{asset}_{t0.strftime('%Y%m%d_%H%M')}.png"
+    asset_dir = output_dir / asset
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    out_path = asset_dir / f"chart_{asset}_{t0.strftime('%Y%m%d_%H%M')}.png"
     fig.savefig(out_path, dpi=120)
     plt.close(fig)
     logger.info("wrote %s", out_path)
@@ -309,15 +312,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    fired_path = Path("outputs/backtest/fired_shocks.jsonl")
-    car_path = Path("outputs/backtest/car_results.csv")
-    output_dir = Path("outputs/backtest")
+    fired_path = _g.fired_shocks
+    car_path = _g.car_results
+    output_dir = _g.charts_dir
 
     price_fetcher: Optional[PriceFetcher] = None
     footer_text: Optional[str] = None
     if args.fixture:
         from backtest.fixtures import load_market_parquet_fetcher
-        parquet_path = output_dir / "fixture_market.parquet"
+        parquet_path = _g.fixture_parquet
         if not parquet_path.exists():
             logger.error(
                 "fixture parquet not found at %s — run `python backend/replay.py --fixture` first",

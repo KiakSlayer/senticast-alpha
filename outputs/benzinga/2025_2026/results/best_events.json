@@ -1,0 +1,44 @@
+[
+  {
+    "event_id": "https://www.benzinga.com/markets/equities/25/10/48399311/stock-market-today-sp-500-dow-futures-rise-ahead-of-delayed-september-cpi-report-intel-ford-procter-gamble-in-focus",
+    "asset": "F",
+    "t0": "2025-10-24T12:57:01+00:00",
+    "direction": "up",
+    "z_score": 1.5406857782543395,
+    "beta": 0.9047556037578676,
+    "CAR_1h": 0.0908623609832516,
+    "CAR_4h": 0.10394215552401781,
+    "CAR_1d": 0.10900577701612488,
+    "signed_CAR_1h": 0.0908623609832516,
+    "signed_CAR_4h": 0.10394215552401781,
+    "signed_CAR_1d": 0.10900577701612488
+  },
+  {
+    "event_id": "https://www.benzinga.com/markets/market-summary/26/01/50241405/microsoft-stocks-worst-day-since-march-2020-market-news-thursday-earnings-meta-bitcoin-plunges",
+    "asset": "ETH",
+    "t0": "2026-01-29T17:56:32+00:00",
+    "direction": "down",
+    "z_score": -1.5699467895350019,
+    "beta": 1.241679869166653,
+    "CAR_1h": -0.011517607303194637,
+    "CAR_4h": -0.006453787949696988,
+    "CAR_1d": -0.022497399784374813,
+    "signed_CAR_1h": 0.011517607303194637,
+    "signed_CAR_4h": 0.006453787949696988,
+    "signed_CAR_1d": 0.022497399784374813
+  },
+  {
+    "event_id": "https://www.benzinga.com/economics/macro-economic-events/25/02/43667001/house-speaker-johnson-says-he-believes-the-white-house-is-considering-exemptions-",
+    "asset": "GM",
+    "t0": "2025-02-12T17:21:04+00:00",
+    "direction": "up",
+    "z_score": 1.5222300523806873,
+    "beta": 0.899075593912967,
+    "CAR_1h": 0.007709076745936071,
+    "CAR_4h": 0.00788595815877521,
+    "CAR_1d": 0.010652395534702926,
+    "signed_CAR_1h": 0.007709076745936071,
+    "signed_CAR_4h": 0.00788595815877521,
+    "signed_CAR_1d": 0.010652395534702926
+  }
+]

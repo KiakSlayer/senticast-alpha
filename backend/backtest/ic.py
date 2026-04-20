@@ -42,6 +42,7 @@ from scipy import stats as scipy_stats
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
 from db.timescale import get_ohlcv_in_range
 from features.decay import AssetClass, compute_w_t
 
@@ -439,11 +440,11 @@ def main() -> None:
         help="Resolutions to compute IC at (default: 1h 4h 1d).",
     )
     parser.add_argument(
-        "--events", default="outputs/backtest/backtest_events.jsonl",
+        "--events", default=str(_g.events_jsonl),
         help="Path to backtest_events.jsonl from replay.py.",
     )
     parser.add_argument(
-        "--output", default="outputs/backtest/ic_results.json",
+        "--output", default=str(_g.ic_results),
         help="Output path for ic_results.json.",
     )
     parser.add_argument(

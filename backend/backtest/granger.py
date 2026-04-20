@@ -38,6 +38,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
 from features.decay import AssetClass, compute_w_t
 
 _CRYPTO = {"BTC", "ETH", "SOL"}
@@ -464,11 +465,11 @@ def main() -> None:
         help="Lag values to test (default: 1 2 4).",
     )
     parser.add_argument(
-        "--events", default="outputs/backtest/backtest_events.jsonl",
+        "--events", default=str(_g.events_jsonl),
         help="Path to backtest_events.jsonl from replay.py.",
     )
     parser.add_argument(
-        "--output", default="outputs/backtest/granger_results.json",
+        "--output", default=str(_g.granger_results),
         help="Output path for granger_results.json.",
     )
     parser.add_argument(

@@ -18,11 +18,13 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.paths import gdelt as _g  # noqa: E402
+
 logger = logging.getLogger("final_pipeline")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-BACKTEST_DIR = Path("outputs/backtest")
-EVENTS_PATH  = BACKTEST_DIR / "backtest_events.jsonl"
+BACKTEST_DIR = _g.base
+EVENTS_PATH  = _g.events_jsonl
 
 ENV = {
     **os.environ,
@@ -54,11 +56,11 @@ def main() -> None:
     steps = [
         ([PYTHON, "-m", "backtest.ic",
           "--events", str(EVENTS_PATH),
-          "--output", str(BACKTEST_DIR / "ic_results.json"),
+          "--output", str(_g.ic_results),
           "--intervals", "1h", "4h", "1d"], "IC"),
         ([PYTHON, "-m", "backtest.granger",
           "--events", str(EVENTS_PATH),
-          "--output", str(BACKTEST_DIR / "granger_results.json")], "Granger"),
+          "--output", str(_g.granger_results)], "Granger"),
     ]
     if not args.skip_car:
         steps.append(([PYTHON, "-m", "backtest.car", "--earnings-blackout", "5"], "CAR"))

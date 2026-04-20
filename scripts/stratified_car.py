@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys; _sys.path.insert(0, str(REPO_ROOT / "backend"))
+from backtest.paths import benzinga as _b  # noqa: E402
 
 ASSET_CLASS = {
     "GM": "equity", "F": "equity", "STLA": "equity",
@@ -147,8 +149,8 @@ def _print_group(label: str, rows: list[dict]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--car", default=str(REPO_ROOT / "outputs/backtest/benzinga/car_results.csv"))
-    parser.add_argument("--events", default=str(REPO_ROOT / "outputs/backtest/benzinga/fired_shocks.unique.jsonl"))
+    parser.add_argument("--car", default=str(_b.car_results))
+    parser.add_argument("--events", default=str(_b.fired_shocks_unique))
     args = parser.parse_args()
 
     car_rows = load_car_rows(Path(args.car))
