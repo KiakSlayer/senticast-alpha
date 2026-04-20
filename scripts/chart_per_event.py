@@ -35,7 +35,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
-from matplotlib.ticker import FixedLocator, MultipleLocator, FuncFormatter
+from matplotlib.ticker import FixedLocator, MultipleLocator, MaxNLocator, FuncFormatter
 import pandas as pd
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -119,7 +119,13 @@ def _tile_text(bps: Optional[float]) -> str:
 # ── Y-axis tick helpers ────────────────────────────────────────────────────
 
 def _set_y_price_normalized(ax, series_list: list[pd.Series], step: float) -> None:
-    """Normalized series is centered at 100. Tune min/max to multiples of `step`."""
+    """Normalized series centered at 100. Range-aware tick spacing so we get
+    6 cleanly-spaced ticks regardless of price-path amplitude.
+
+    `step` is the minimum tick interval; actual interval is chosen so the
+    visible y-range yields 5-7 ticks. Avoids the Panel-3 flood where a
+    fixed 1.0-unit step produces 50+ labels on a wide-range series.
+    """
     all_vals = []
     for s in series_list:
         if s is not None and len(s) > 0:
@@ -128,13 +134,31 @@ def _set_y_price_normalized(ax, series_list: list[pd.Series], step: float) -> No
         ax.set_ylim(99, 101)
         ax.yaxis.set_major_locator(MultipleLocator(step))
         return
-    lo = step * math.floor(min(all_vals) / step) - step
-    hi = step * math.ceil(max(all_vals) / step) + step
-    # Ensure y=100 visible
-    lo = min(lo, 100 - step)
-    hi = max(hi, 100 + step)
+
+    data_lo, data_hi = min(all_vals), max(all_vals)
+    # Ensure y=100 visible with at least `step` padding either side
+    data_lo = min(data_lo, 100 - step)
+    data_hi = max(data_hi, 100 + step)
+    span = data_hi - data_lo
+
+    # Range-aware interval: target ~6 ticks. Snap to a nice step (0.5, 1,
+    # 2, 5, 10, 20, ...) that's >= the minimum requested step.
+    nice_steps = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0]
+    target_interval = span / 6.0
+    interval = next((s for s in nice_steps if s >= target_interval and s >= step), nice_steps[-1])
+    if interval < step:
+        interval = step
+
+    lo = interval * math.floor(data_lo / interval)
+    hi = interval * math.ceil(data_hi / interval)
     ax.set_ylim(lo, hi)
-    ax.yaxis.set_major_locator(MultipleLocator(step))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+
+    # Integer formatter when interval >= 1, one decimal otherwise
+    if interval >= 1.0:
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:.0f}"))
+    else:
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:.1f}"))
 
 
 # ── Panel renderers ────────────────────────────────────────────────────────
@@ -152,10 +176,13 @@ def _render_panel_intraday(ax, event: dict, intraday_1m: Optional[pd.DataFrame])
             transform=ax.transAxes, ha="center", va="center",
             fontsize=10, color="#888",
         )
+        # Explicit no-ticks: gray 'unavailable' text is the panel content
         ax.set_xticks([])
         ax.set_yticks([])
         ax.set_xlim(-240, 240)
         ax.set_xlabel("minutes from shock")
+        for spine in ax.spines.values():
+            spine.set_visible(False)
         return
 
     window = _slice_hours(intraday_1m, t0, 4)

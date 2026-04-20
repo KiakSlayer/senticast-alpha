@@ -113,26 +113,59 @@ def _plot_one(asset: str, year: int, events_year: list[dict], png_path: Path) ->
         ax.scatter(down_x, down_y, s=down_sizes, marker="v", color="#b22222", alpha=0.75,
                    edgecolors="white", linewidths=0.6, label="DOWN shock", zorder=3)
 
-    # Annotate top 3 by |Z|
+    # Annotate EVERY shock with at least a minimal "MMM DD" date label.
+    # Top 3 by |Z| get the fuller label including Z value.
     if events_year:
-        top3 = sorted(events_year, key=lambda e: -abs(float(e["s_surprise"])))[:3]
-        for ev in top3:
+        top3_ids = {
+            id(e) for e in sorted(events_year, key=lambda e: -abs(float(e["s_surprise"])))[:3]
+        }
+
+        # Group events within 3 calendar days to avoid stacking (combine labels).
+        by_day: dict[pd.Timestamp, list[dict]] = {}
+        for ev in events_year:
             ts = ev["ts"]
             day = pd.Timestamp(ts.date(), tz="UTC")
             before = closes[closes.index <= day]
             if before.empty:
                 continue
-            day = before.index[-1]
+            day_snap = before.index[-1]
+            by_day.setdefault(day_snap, []).append(ev)
+
+        sorted_days = sorted(by_day.keys())
+        merged_groups: list[tuple[pd.Timestamp, list[dict]]] = []
+        for day in sorted_days:
+            evs = by_day[day]
+            if merged_groups and (day - merged_groups[-1][0]).days <= 3:
+                merged_groups[-1] = (merged_groups[-1][0], merged_groups[-1][1] + evs)
+            else:
+                merged_groups.append((day, evs))
+
+        # Staggered offsets — odd groups go above marker, even groups below
+        for i, (day, group_events) in enumerate(merged_groups):
             y = float(closes.loc[day])
-            label = f"{day.strftime('%b %d')}  Z={float(ev['s_surprise']):+.1f}"
+            dates_str = "/".join(ev["ts"].strftime("%b %d") for ev in group_events)
+            has_top3 = any(id(ev) in top3_ids for ev in group_events)
+            if has_top3 or len(group_events) > 1:
+                zs_str = "/".join(f"{float(ev['s_surprise']):+.1f}" for ev in group_events)
+                label = f"{dates_str}\nZ={zs_str}"
+                font = 9
+            else:
+                label = dates_str
+                font = 8
+
+            # Alternate above / below marker to reduce collisions
+            y_off = 24 if (i % 2 == 0) else -30
+            x_off = 8
             ax.annotate(
                 label,
                 xy=(day, y),
-                xytext=(10, 20),
+                xytext=(x_off, y_off),
                 textcoords="offset points",
-                fontsize=8,
-                arrowprops=dict(arrowstyle="-", color="#555", linewidth=0.5),
-                bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor="#aaa", alpha=0.8),
+                fontsize=font,
+                ha="left",
+                arrowprops=dict(arrowstyle="-", color="#888", linewidth=0.5, alpha=0.7),
+                bbox=dict(boxstyle="round,pad=0.18", facecolor="white",
+                          edgecolor="#aaa", alpha=0.85, linewidth=0.5),
             )
 
     # X-axis: explicit month locator + formatter

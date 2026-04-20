@@ -1,16 +1,27 @@
 """
-backtest/event_timeseries.py — Multi-resolution event study time series charts.
+backtest/event_timeseries.py — Aggregate mean price-path charts.
 
-For each top shock event (by |z_score| per asset) produces:
-  1. A 4-panel figure (1h / 4h / 1d / 1wk) showing normalised price
-     before and after the shock, with direction shading.
-  2. An aggregate "mean price path" figure per interval across all shocks.
+**Deprecation notice (Phase 3):** the per-event 4-panel W_t+price mosaic
+previously produced by `plot_event` is deprecated. The Phase 3
+three-panel design at `scripts/chart_per_event.py` supersedes it. The
+4-panel function is preserved in this file for historical reference but
+is **no longer invoked by main()**, and its output directory is no
+longer populated. See `docs/backtest_methodology.md` for the canonical
+per-event chart format.
 
-Output dir: outputs/submission/timeseries/
+What this module still produces (and maintains):
+  - aggregate_path_{1h,4h,1d,1wk}.png — mean normalised price path
+    across the UP vs DOWN shock cohorts, per interval.
+
+Data source:
+  - --from-jsonl outputs/benzinga/2025_2026/events/fired_shocks.unique.jsonl
+    (current Benzinga primary events — the canonical 2025+ corpus)
+  - --events <path>  (legacy CSV path — kept for backward compat, but
+    the 2024 GDELT event_registry.csv is stale per Phase 1 pivot)
 
 Usage:
-    python backend/backtest/event_timeseries.py --top-n 3
-    python backend/backtest/event_timeseries.py --top-n 5 --all-assets
+    python backend/backtest/event_timeseries.py --from-jsonl \\
+        outputs/benzinga/2025_2026/events/fired_shocks.unique.jsonl
 
 # yfinance: backtesting only. Replace with Polygon.io for production.
 """
@@ -117,6 +128,13 @@ def plot_event(
     event: dict,
     output_dir: Path,
 ) -> Path | None:
+    """DEPRECATED in Phase 3 — use scripts/chart_per_event.py instead.
+
+    This 4-panel (1h/4h/daily/weekly) W_t+price twin-axis mosaic was the
+    legacy per-event visualisation. It is not invoked by main() anymore;
+    function preserved only for historical reference in archived reports.
+    Do not call from new code.
+    """
     asset = event["asset"]
     shock_date = event["date"]
     z = float(event["z_score"])
@@ -260,11 +278,19 @@ def plot_event(
 # ── Aggregate mean price path ────────────────────────────────────────────
 
 
-def plot_aggregate(events_df: pd.DataFrame, output_dir: Path) -> None:
+def plot_aggregate(events_df: pd.DataFrame, output_dir: Path, corpus_label: str = "") -> None:
     """
     For each interval, collect normalised price paths of all events,
     split by direction, and plot mean ± 1 std band.
+
+    Reader-facing framing: if the signal works, UP cohort drifts above
+    100 post-t0 and DOWN cohort drifts below 100. Tangled cohorts around
+    100 = no separation = consistent with the Phase 1 null. Footnote is
+    computed from the observed mean at the last bar so the caption
+    always matches what the chart actually shows.
     """
+    from matplotlib.ticker import MultipleLocator, FixedLocator, FuncFormatter
+
     for interval in INTERVALS:
         before, after = WINDOWS[interval]
         n_bars = before + after + 1
@@ -312,17 +338,79 @@ def plot_aggregate(events_df: pd.DataFrame, output_dir: Path) -> None:
 
         ax.axvline(x=0, color="#ef4444", linestyle="--", linewidth=1.6,
                    alpha=0.9, label="Shock t₀")
-        ax.axhline(y=100, color="#9ca3af", linewidth=0.8, linestyle=":")
-        ax.set_xlabel(f"Bars relative to shock ({interval})", fontsize=9)
-        ax.set_ylabel("Price (100 = shock)", fontsize=9)
+        ax.axhline(y=100, color="#9ca3af", linewidth=1.2, linestyle="--")
+
+        # Axis clarity: tell the reader what a "bar" is in wall-clock terms.
+        bar_human = INTERVAL_LABELS[interval].lower()
+        ax.set_xlabel(f"bars from shock (each bar = {bar_human})", fontsize=10)
+        ax.set_ylabel("price (100 = shock)", fontsize=10)
+
+        n_up = len(paths_up)
+        n_down = len(paths_down)
+        # Title upgrade: frame + corpus + n
+        corpus_tag = f"  .  {corpus_label}" if corpus_label else ""
         ax.set_title(
-            f"Mean Price Path ± 1 std  ·  {INTERVAL_LABELS[interval]} bars  ·  "
-            f"All assets 2024",
-            fontsize=11, fontweight="bold",
+            f"Aggregate price path around shocks — UP vs DOWN cohorts{corpus_tag}\n"
+            f"If signal works: UP cohort drifts above 100 post-t0, DOWN below.  "
+            f"n_UP={n_up}  n_DOWN={n_down}  ({INTERVAL_LABELS[interval]} bars)",
+            fontsize=10.5, fontweight="bold", loc="left",
         )
-        ax.legend(fontsize=9)
-        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.1f}"))
-        fig.tight_layout()
+        ax.legend(fontsize=9, loc="upper left")
+
+        # Explicit x-axis: one tick every 5 bars (or 2 for wider-panels),
+        # Y-axis: round values every 2 units around 100.
+        x_span = after + before
+        x_step = 2 if x_span <= 12 else 5 if x_span <= 30 else 10
+        ax.xaxis.set_major_locator(MultipleLocator(x_step))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{int(x):+d}" if x else "0"))
+        # Y: 5-8 ticks over full visible range; nice step chosen by range.
+        data_lo_hi = []
+        for paths in (paths_up, paths_down):
+            if paths:
+                arr = np.array(paths)
+                data_lo_hi.append(float((arr - arr.std(axis=0)).min()))
+                data_lo_hi.append(float((arr + arr.std(axis=0)).max()))
+        if data_lo_hi:
+            span = max(data_lo_hi) - min(data_lo_hi)
+            y_step = next((s for s in (0.5, 1, 2, 5, 10) if s >= span / 8), 10)
+            ax.yaxis.set_major_locator(MultipleLocator(y_step))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.1f}"))
+        ax.grid(True, linestyle=":", alpha=0.4)
+
+        # Interpretive footer computed from observed data at last bar
+        def _tail_mean(paths):
+            if not paths:
+                return None
+            arr = np.array(paths)
+            tail = arr[:, -1]
+            tail = tail[~np.isnan(tail)]
+            if len(tail) == 0:
+                return None
+            return float(tail.mean())
+
+        tail_up = _tail_mean(paths_up)
+        tail_down = _tail_mean(paths_down)
+        if tail_up is not None and tail_down is not None and math.isfinite(tail_up) and math.isfinite(tail_down):
+            up_bps = int(round((tail_up - 100) * 100))
+            down_bps = int(round((tail_down - 100) * 100))
+            if tail_up > 100.05 and tail_down < 99.95:
+                verdict = (f"Cohorts diverge as hypothesized — "
+                           f"UP mean {up_bps:+d} bps at bar {after}, "
+                           f"DOWN mean {down_bps:+d} bps.")
+            elif abs(tail_up - 100) < 0.15 and abs(tail_down - 100) < 0.15:
+                verdict = ("Cohorts do not separate post-t0, consistent with Phase 1 null result.")
+            elif (tail_up - 100) * (tail_down - 100) > 0:
+                verdict = ("Both cohorts move same direction — see audit doc section 11.")
+            else:
+                verdict = (f"Weak separation: UP {up_bps:+d} bps, DOWN {down_bps:+d} bps at bar {after}. "
+                           f"Underpowered at current n.")
+        else:
+            verdict = "Insufficient cohort size for interpretation."
+
+        fig.text(0.5, 0.015, verdict, ha="center", fontsize=9, color="#333",
+                 style="italic")
+
+        fig.tight_layout(rect=(0, 0.04, 1, 1))
 
         out_path = output_dir / f"aggregate_path_{interval}.png"
         fig.savefig(out_path, dpi=130, bbox_inches="tight")
@@ -333,44 +421,90 @@ def plot_aggregate(events_df: pd.DataFrame, output_dir: Path) -> None:
 # ── Driver ───────────────────────────────────────────────────────────────
 
 
+def _load_events_from_jsonl(path: Path) -> pd.DataFrame:
+    """Read fired_shocks.unique.jsonl and project to the column set that
+    plot_aggregate expects: date (YYYY-MM-DD), asset, direction, z_score."""
+    import json
+    rows = []
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            ts = pd.to_datetime(r["ts"], utc=True)
+            z = float(r["z_score"])
+            rows.append({
+                "date": ts.strftime("%Y-%m-%d"),
+                "asset": r["asset_symbol"],
+                "direction": "up" if z >= 0 else "down",
+                "z_score": z,
+            })
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="backtest.event_timeseries")
-    parser.add_argument("--top-n", type=int, default=3,
-                        help="Top-N events per asset by |z_score|")
+    parser.add_argument("--top-n", type=int, default=0,
+                        help="Top-N events per asset by |z_score| when using CSV input "
+                             "(default 0 = all). Ignored when using --from-jsonl.")
     parser.add_argument("--assets", nargs="+", default=ASSETS,
                         help="Asset subset (default: all 7)")
     parser.add_argument(
         "--events", type=Path, default=EVENTS_CSV,
-        help="Path to event_registry.csv",
+        help="Path to event_registry.csv (legacy CSV input).",
     )
-    parser.add_argument("--output", type=Path, default=OUTPUT_DIR)
+    parser.add_argument(
+        "--from-jsonl", type=Path, default=None,
+        help="Read events from a fired_shocks.unique.jsonl file instead of the "
+             "legacy CSV. This is the canonical Phase 1+ input path.",
+    )
+    parser.add_argument("--output", type=Path, default=OUTPUT_DIR,
+                        help="Output directory for aggregate_path_*.png")
     parser.add_argument(
         "--earnings-blackout", type=int, default=0, metavar="DAYS",
         help="Exclude events within DAYS of a quarterly earnings date (equities only). "
              "0 = disabled (default). Recommended: 5-7.",
     )
+    parser.add_argument(
+        "--corpus-label", default="",
+        help="Free-text corpus label embedded in chart titles (e.g. 'Benzinga 2025+').",
+    )
     args = parser.parse_args()
 
     args.output.mkdir(parents=True, exist_ok=True)
 
-    if not args.events.exists():
-        logger.error("event_registry.csv not found at %s", args.events)
-        sys.exit(1)
+    if args.from_jsonl is not None:
+        if not args.from_jsonl.exists():
+            logger.error("--from-jsonl path not found: %s", args.from_jsonl)
+            sys.exit(1)
+        df = _load_events_from_jsonl(args.from_jsonl)
+        corpus_label = args.corpus_label or "Benzinga 2025+ primary events"
+        logger.info("Loaded %d events from %s", len(df), args.from_jsonl)
+    else:
+        if not args.events.exists():
+            logger.error("event_registry.csv not found at %s", args.events)
+            sys.exit(1)
+        df = pd.read_csv(args.events, dtype=str)
+        df = df[df["asset"].isin(args.assets)].copy()
+        df["z_score"] = pd.to_numeric(df["z_score"], errors="coerce")
+        df = df.dropna(subset=["z_score", "date"])
+        corpus_label = args.corpus_label or "GDELT 2024 (legacy)"
 
-    df = pd.read_csv(args.events, dtype=str)
-    df = df[df["asset"].isin(args.assets)].copy()
-    df["z_score"] = pd.to_numeric(df["z_score"], errors="coerce")
-    df = df.dropna(subset=["z_score", "date"])
     df["abs_z"] = df["z_score"].abs()
 
-    # Top-N per asset
-    top_frames = []
-    for asset in args.assets:
-        sub = df[df["asset"] == asset].sort_values("abs_z", ascending=False).head(
-            args.top_n
-        )
-        top_frames.append(sub)
-    top_events = pd.concat(top_frames).drop_duplicates(subset=["date", "asset", "z_score"])
+    if args.top_n and args.top_n > 0:
+        # Top-N per asset (only meaningful for CSV input where we want to
+        # cherry-pick the strongest; jsonl input is already the deduped set).
+        top_frames = []
+        for asset in args.assets:
+            sub = df[df["asset"] == asset].sort_values("abs_z", ascending=False).head(
+                args.top_n
+            )
+            top_frames.append(sub)
+        top_events = pd.concat(top_frames).drop_duplicates(subset=["date", "asset", "z_score"])
+    else:
+        top_events = df.copy()
 
     if args.earnings_blackout > 0:
         pre = len(top_events)
@@ -380,22 +514,20 @@ def main() -> None:
         )
         top_events = top_events[mask]
         logger.info(
-            "Earnings blackout (%d days) excluded %d events → %d remaining",
+            "Earnings blackout (%d days) excluded %d events -> %d remaining",
             args.earnings_blackout, pre - len(top_events), len(top_events),
         )
 
     logger.info(
-        "Selected %d shock events (top-%d per asset) across %d assets",
-        len(top_events), args.top_n, len(args.assets),
+        "Aggregate sample: %d shock events across %d assets (corpus: %s)",
+        len(top_events), top_events["asset"].nunique(), corpus_label,
     )
 
-    # Per-event charts
-    for _, row in top_events.iterrows():
-        plot_event(dict(row), args.output)
-
-    # Aggregate mean-path charts
-    logger.info("Generating aggregate mean-path charts …")
-    plot_aggregate(top_events, args.output)
+    # Phase 3: per-event 4-panel plot_event is deprecated — three-panel
+    # scripts/chart_per_event.py is the canonical per-event chart now.
+    # Only the aggregate mean-path charts are produced by this module.
+    logger.info("Generating aggregate mean-path charts ...")
+    plot_aggregate(top_events, args.output, corpus_label=corpus_label)
 
     logger.info("event_timeseries.py complete — output: %s", args.output)
 

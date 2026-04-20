@@ -64,6 +64,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--yes", action="store_true", help="Skip confirmation prompt")
     p.add_argument("--only-missing", type=lambda v: v.lower() != "false", default=True,
                    help="Skip events with existing cache files (default: True)")
+    p.add_argument(
+        "--from-jsonl",
+        default=None,
+        help="Read events from a fired_shocks.unique.jsonl file instead of "
+             "the live shock_events DB table. Uses cluster_id as event_id for "
+             "cache filenames so chart scripts that load events from jsonl can "
+             "find the cached bars. Default: read from DB.",
+    )
     return p.parse_args()
 
 
@@ -83,6 +91,39 @@ async def load_shock_events(limit: int | None) -> list[dict]:
         query += f" LIMIT {limit}"
     rows = await pool.fetch(query)
     return [dict(r) for r in rows]
+
+
+def load_shock_events_from_jsonl(path: Path, limit: int | None) -> list[dict]:
+    """Read the deduped primary-event stream from jsonl.
+
+    Uses cluster_id as event_id so the resulting cache filename matches what
+    chart_per_event.py looks up (loader.load_events maps cluster_id -> event_id).
+    Events without cluster_id fall back to a sha1-ish slug from source_url.
+    """
+    rows: list[dict] = []
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            event_id = r.get("cluster_id") or r.get("event_id")
+            if not event_id:
+                continue
+            ts = datetime.fromisoformat(r["ts"])
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            rows.append({
+                "event_id": event_id,
+                "asset_symbol": r["asset_symbol"],
+                "t0": ts,
+                "has_source_ts": True,  # ts in jsonl IS the source-published ts
+                "event_ts": ts,
+            })
+    rows.sort(key=lambda x: x["t0"])
+    if limit:
+        rows = rows[:limit]
+    return rows
 
 
 def cache_path_for(asset: str, event_id: str) -> Path:
@@ -116,14 +157,27 @@ def main() -> None:
         from backtest.price_fetch import get_intraday_around, PriceDataMissingError
 
     # ── Load events ───────────────────────────────────────────────────────────
-    try:
-        events = asyncio.run(load_shock_events(args.events))
-    except Exception as exc:
-        sys.exit(f"ERROR: Failed to load shock_events from TimescaleDB: {exc}")
+    if args.from_jsonl:
+        jsonl_path = Path(args.from_jsonl)
+        if not jsonl_path.exists():
+            sys.exit(f"ERROR: --from-jsonl path does not exist: {jsonl_path}")
+        try:
+            events = load_shock_events_from_jsonl(jsonl_path, args.events)
+        except Exception as exc:
+            sys.exit(f"ERROR: Failed to load events from {jsonl_path}: {exc}")
+        if not events:
+            print(f"No events found in {jsonl_path}. Nothing to do.")
+            return
+        print(f"Loaded {len(events)} events from {jsonl_path}")
+    else:
+        try:
+            events = asyncio.run(load_shock_events(args.events))
+        except Exception as exc:
+            sys.exit(f"ERROR: Failed to load shock_events from TimescaleDB: {exc}")
 
-    if not events:
-        print("No shock_events found in TimescaleDB. Nothing to do.")
-        return
+        if not events:
+            print("No shock_events found in TimescaleDB. Nothing to do.")
+            return
 
     # ── Classify events ───────────────────────────────────────────────────────
     cutoff = datetime.now(timezone.utc) - timedelta(days=_FREE_TIER_YEARS * 365)

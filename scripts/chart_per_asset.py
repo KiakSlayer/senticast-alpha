@@ -136,10 +136,18 @@ def plot_per_asset(per_asset: dict[str, list[dict]], png_path: Path) -> None:
         x_hi_data = max(m + abs(e) for m, e in zip(all_means, all_errs) if math.isfinite(m))
     else:
         x_lo_data, x_hi_data = -100, 100
-    # Round to 20-bps ticks, pad
-    tick_step = 20
-    x_lo = tick_step * math.floor(x_lo_data / tick_step) - tick_step
-    x_hi = tick_step * math.ceil(x_hi_data / tick_step) + tick_step
+
+    # Tick strategy: explicit FixedLocator at canonical bps stops, clipped
+    # to the widest value that fits the data. Avoids matplotlib cramming.
+    CANONICAL_TICKS = [-200, -100, -50, 0, 50, 100, 200]
+    x_limit = max(abs(x_lo_data), abs(x_hi_data))
+    # Keep only ticks within ~1.2x of the data extent (so they show up
+    # inside the clipped subplot viewport, not off the edges).
+    x_ticks = [t for t in CANONICAL_TICKS if abs(t) <= max(x_limit * 1.2, 50)]
+    if 0 not in x_ticks:
+        x_ticks = sorted(x_ticks + [0])
+    x_lo = x_ticks[0] - 10
+    x_hi = x_ticks[-1] + 10
 
     # Layout: single row if <=3, else 2-column grid
     if n_assets <= 3:
@@ -147,9 +155,10 @@ def plot_per_asset(per_asset: dict[str, list[dict]], png_path: Path) -> None:
     else:
         ncols = 2
         nrows = (n_assets + 1) // 2
+    # Keep sharex=True so limits align; we restore tick labels per subplot.
     fig, axes = plt.subplots(
         nrows, ncols,
-        figsize=(5.5 * ncols, 2.2 * nrows + 1.2),
+        figsize=(5.8 * ncols, 2.6 * nrows + 1.2),
         sharex=True,
     )
     if n_assets == 1:
@@ -188,18 +197,19 @@ def plot_per_asset(per_asset: dict[str, list[dict]], png_path: Path) -> None:
         ax.yaxis.set_major_formatter(FixedFormatter(list(reversed(horizon_labels))))
         ax.set_ylim(-0.5, len(horizon_labels) - 0.5)
         ax.set_xlim(x_lo, x_hi)
-        ax.xaxis.set_major_locator(MultipleLocator(tick_step))
+        ax.xaxis.set_major_locator(FixedLocator(x_ticks))
         ax.xaxis.set_major_formatter(FuncFormatter(_bps_formatter))
+        # Show x-axis tick labels on every subplot (sharex hides them by default)
+        ax.tick_params(axis="x", labelbottom=True, labelsize=9, rotation=30)
+        for lbl in ax.get_xticklabels():
+            lbl.set_horizontalalignment("right")
+        ax.set_xlabel("signed CAR (bps)", fontsize=9)
         ax.grid(axis="x", linestyle=":", alpha=0.4, zorder=0)
         ax.set_axisbelow(True)
 
     # Hide unused axes
     for j in range(len(sorted_assets), len(axes)):
         axes[j].axis("off")
-
-    # X-label on bottom row only
-    for ax in axes[-ncols:]:
-        ax.set_xlabel("signed CAR (bps)")
 
     fig.suptitle(
         f"Per-asset signed CAR — {n_assets} assets with n>={MIN_EVENTS_PER_ASSET} primary events",

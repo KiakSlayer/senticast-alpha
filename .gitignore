@@ -75,12 +75,14 @@ outputs/*/*/extended/
 outputs/*/*/ablation/
 
 # Per-asset chart dirs (many PNGs each) — exclude everything under charts/
-# EXCEPT the Phase 3 analysis subdirs (cohort, events, timeline, monotonicity).
+# EXCEPT the Phase 3 analysis subdirs (cohort, events, timeline, monotonicity,
+# aggregate_path).
 outputs/*/*/charts/*/
 !outputs/*/*/charts/cohort/
 !outputs/*/*/charts/events/
 !outputs/*/*/charts/timeline/
 !outputs/*/*/charts/monotonicity/
+!outputs/*/*/charts/aggregate_path/
 outputs/*/*/charts/chart_*_[0-9]*.png
 
 # Large archive binaries (full-corpus backups) — MANIFEST.txt still tracked.
