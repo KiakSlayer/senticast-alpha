@@ -58,6 +58,14 @@ _FALLBACK_DATES: dict[str, list[str]] = {
         "2023-02-23", "2023-07-27", "2023-10-26",
         "2024-02-15", "2024-04-30", "2024-07-31", "2024-10-30",
         "2025-02-26",
+        # 2025+ sourced from stellantis.com investor press releases
+        # (H1 2025 announcement; 2026 corporate calendar).
+        # STLA was semi-annual through 2025; transitions to quarterly
+        # with Q1 2026 results on 2026-04-30.
+        "2025-07-29",  # H1 2025 Results
+        "2026-02-06",  # Preliminary Financial Results H2 2025
+        "2026-02-26",  # Full Year 2025 Results (management call)
+        "2026-04-30",  # Q1 2026 Results (first quarterly)
     ],
 }
 
