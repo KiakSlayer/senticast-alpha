@@ -223,36 +223,64 @@ the same field appears in live API payloads for Phase 2 consumers.
 
 ---
 
-## 11. Audit findings — the defensible null
+## 11. Audit findings — post-prefill update
 
-Phase 1 produced a **null result**, and the null is the defensible
-product. The alternative ("we found alpha") is not supported by the
-data at current n.
+All figures below are computed with the **full Polygon 1-minute intraday
+cache** (98 / 101 events cached 2026-04-20; 3 failures are weekend/holiday
+equity windows with no bars). The prior pinned numbers (pre-prefill) used
+the 1 h continuous parquet as a fallback for sub-hourly horizons and
+materially understated the short-horizon effect. See the reference-CSV
+commit log for the full history.
 
-- **Direction agreement:** 33–50 % on high-|Z| events across the subsample
-  audit — `scripts/audit_direction.py`, output
+- **Direction agreement:** 33–50 % on high-|Z| events across the
+  subsample audit — `scripts/audit_direction.py`, output
   `outputs/audit/direction_audit.csv`.
-- **Cohort +1h signed CAR:** mean = +9.81 bps, se = 15.42, t = +0.64,
-  p = 0.53 at n = 73 — `outputs/benzinga/2025_2026/charts/cohort/01_cohort_forest.csv`
-  row `+1h`. Near-zero, indistinguishable from zero.
+- **Cohort +1h signed CAR:** mean = **+25.65 bps**, se = 9.49,
+  t = **+2.70**, p ≈ 0.008 at n = 88 —
+  `outputs/benzinga/2025_2026/charts/cohort/01_cohort_forest.csv` row
+  `+1h`. Distinguishable from zero at the 1% level — a genuine effect
+  on the aggregate, but see the caveats below.
+- **Horizon profile:** cohort mean peaks at +1h and decays: +15m = +11.83
+  bps (t=+1.64), +30m = +18.47 (t=+2.50), +1h = +25.65 (t=+2.70), +4h =
+  +4.47 (t=+0.27), +1d = +13.43 (t=+0.42), +5d = −33.53 (t=−0.62).
+  Consistent with a short-window impact that dissipates by +4h.
+- **Robustness sweep +1h:** sign **stable** across `|Z| ∈ {1.3, 1.5, 1.7,
+  2.0}` — aggregate stays between +14 bps and +26 bps. All three asset
+  classes (equity, metal, crypto) come through positive at every
+  threshold. Metal magnitude is smallest (+2 to +6 bps, effectively a
+  rounding error); the aggregate effect is carried by equity (+30 to
+  +60 bps) with crypto contributing (+13 to +18 bps).
 - **Metals-inversion hypothesis refuted:** asset-level permutation test
   yields `p = 0.40` at +1h — `scripts/permutation_test_asset_class.py`,
-  output `outputs/audit/permutation_asset_class.json`. Metal sign is
-  consistent across the robustness sweep (section 7) but n is too small
-  to claim economic significance.
-- **Monotonicity slope t-stat:** +0.03 at +1h, −0.18 at +4h, R² ≈ 0 at
-  both — `outputs/benzinga/2025_2026/charts/monotonicity/05_monotonicity_{1h,4h}.png`.
-  Z magnitude does not predict return magnitude.
-- **Robustness sweep +1h sign:** unstable across
-  `|Z| ∈ {1.3, 1.5, 1.7, 2.0}` — flips from +9.81 bps at 1.5 to −5.88 bps
-  at 1.7. Evidence against a stable directional effect at current n.
+  output `outputs/audit/permutation_asset_class.json`. Consistent with
+  the post-prefill metals-positive finding (both analyses say "no
+  metals inversion").
+- **Monotonicity slope:** t = **−0.41** at +1h, t = **−0.81** at +4h,
+  R² ≈ 0 at both —
+  `outputs/benzinga/2025_2026/charts/monotonicity/05_monotonicity_{1h,4h}.png`.
+  **Z magnitude does not predict return magnitude.** This is the key
+  caveat: the aggregate effect exists but is not driven by the strongest
+  signals. Likely mechanism is a fixed-shape reaction to any "this is
+  a shock" classification, rather than a scalable alpha.
 
-**Conclusion:** no tradable directional signal at current sample size
-and thresholds. The pipeline and methodology are demonstrated; the
-Phase 2 roadmap (RoBERTa-social + X/Reddit ingestion) is motivated by
-the need for more independent signal per trading day, not by a
-refutation of the Phase 0 Granger result (which was measured on a
-different corpus and remains valid at p < 0.05 on GM/F at 1h lag).
+**Revised conclusion:** there is a statistically meaningful +1h aggregate
+effect (+25.65 bps, t=+2.70) that is stable across thresholds and present
+in every asset class, but the absence of magnitude-proportionality
+(monotonicity |t| < 1 at both horizons) means a naive "trade bigger on
+higher |Z|" strategy would not capture the effect. The signal is a
+detection of "something happened" more than a measurement of "how much."
+
+The pipeline and methodology are demonstrated. A tradeable strategy
+based on this signal requires either (a) a larger n to narrow the
+per-event CI band so position sizing does not need to scale with Z,
+or (b) the Phase 2 roadmap (RoBERTa-social + X/Reddit ingestion) to
+produce more independent shock events per day. Net transaction cost
+(+25.65 bps − ~20 bps round-trip reference per Phase 3 chart 1) leaves
+only ~5 bps of residual alpha at +1h; sample more carefully before
+committing capital.
+
+The Phase 0 Granger result on GM/F at 1h lag (measured on a different
+corpus) remains valid at p < 0.05 and is consistent with this finding.
 
 ---
 
