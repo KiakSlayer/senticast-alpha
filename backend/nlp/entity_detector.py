@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import logging
 import os
 import random
+import re
 import sys
 from pathlib import Path
 from typing import Optional
@@ -42,6 +44,57 @@ np.random.seed(42)
 
 logger = logging.getLogger("nlp.entity_detector")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+
+# ── HTML/entity cleanup for raw bodies ───────────────────────────────────
+# Benzinga bodies ship with numeric HTML entities (&#8217;, &#8220;…) and
+# occasionally embed <style>/<table> blocks from formatted earnings dumps.
+# Feeding those raw into TfidfVectorizer makes "8217", "nth-child",
+# "background-color", "td" look like top discriminative terms — obvious
+# noise. This helper strips script/style blocks, then remaining tags,
+# decodes entities, and collapses whitespace before vectorization.
+_STYLE_RE    = re.compile(r"<(style|script)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_TAG_RE      = re.compile(r"<[^>]+>")
+# Unwrapped CSS rules: Benzinga ships some earnings-table bodies with the
+# style block already inlined as "selector { prop: value; prop: value; }"
+# without an enclosing <style> tag. Any "{ ... }" block in article prose is
+# effectively a CSS rule set — real prose almost never contains bare braces.
+_CSS_RULE_RE = re.compile(r"\{[^{}]*\}", re.DOTALL)
+_WS_RE       = re.compile(r"\s+")
+
+# Defense-in-depth blocklist for vocab terms that signal leftover CSS/HTML
+# fragments — selectors (nth-child, nth-of-type, hover) and common property
+# tokens (background-color, font-family, text-align). The brace-strip in
+# _clean_body_text catches rule bodies; this catches selectors + stray
+# property tokens that survive upstream cleaning.
+_CSS_VOCAB_BLOCKLIST: frozenset[str] = frozenset({
+    "nth-child", "nth-of-type", "hover", "first-child", "last-child",
+    "background-color", "text-align", "font-family", "font-size",
+    "font-weight", "border-radius", "padding", "margin", "color",
+    "text-align left", "background", "border", "line-height",
+    "display none", "display block", "z-index",
+})
+
+
+def _is_css_fragment(term: str) -> bool:
+    """Return True if the term looks like CSS/HTML residue."""
+    if term in _CSS_VOCAB_BLOCKLIST:
+        return True
+    # Also catch multi-word terms containing a blocked token.
+    tokens = term.split()
+    return any(t in _CSS_VOCAB_BLOCKLIST for t in tokens)
+
+
+def _clean_body_text(text: str) -> str:
+    """Strip HTML/CSS, decode entities, lowercase, collapse whitespace."""
+    if not text:
+        return ""
+    text = _STYLE_RE.sub(" ", text)
+    text = _TAG_RE.sub(" ", text)
+    text = _CSS_RULE_RE.sub(" ", text)
+    text = html.unescape(text)
+    text = _WS_RE.sub(" ", text).strip().lower()
+    return text
 
 # ── Layer 1 — Static aliases ─────────────────────────────────────────────
 # Expanded from backtest/entities.py ASSET_TO_ENTITY.
@@ -297,48 +350,87 @@ class EntityDetector:
             assets, corpus_source, from_dt.isoformat(), to_dt.isoformat(),
         )
 
-        all_articles = await get_articles_in_range(assets, from_dt, to_dt)
-        logger.info("loaded %d articles from MongoDB for vocab build", len(all_articles))
+        all_articles = await get_articles_in_range(
+            assets, from_dt, to_dt, source_provider=corpus_source,
+        )
+        logger.info(
+            "loaded %d articles from MongoDB for vocab build (source=%s)",
+            len(all_articles), corpus_source,
+        )
+
+        # ── Pre-pass: clean once, index asset matches once ─────────────
+        # Passes raw bodies through _clean_body_text to strip HTML entities,
+        # <style>/<script> blocks, and remaining tags. Then computes the set
+        # of Senticast-universe assets each cleaned article matches (by
+        # Layer-1 aliases). This lets the per-asset loop draw negatives
+        # from OTHER Senticast assets only, not from uniformly-random
+        # Benzinga articles — the random sample was tech-skewed and polluted
+        # equity vocabs with "apple"/"microsoft"/"meta" as false discriminators.
+        aliases_lower_by_asset: dict[str, list[str]] = {
+            a: [al.lower() for al in ASSET_ALIASES.get(a, [])] for a in assets
+        }
+        cleaned_texts: list[str] = []
+        article_matches: list[set[str]] = []
+        n_dropped_empty = 0
+        for art in all_articles:
+            body = art.get("body") or ""
+            headline = art.get("headline") or ""
+            raw = body if len(body.strip()) > 100 else headline
+            text = _clean_body_text(raw)
+            if not text:
+                n_dropped_empty += 1
+                continue
+            matches = {
+                a for a, aliases in aliases_lower_by_asset.items()
+                if any(alias in text for alias in aliases)
+            }
+            cleaned_texts.append(text)
+            article_matches.append(matches)
+        del all_articles  # free raw corpus, bodies included
+        logger.info(
+            "cleaned %d articles (dropped %d empty). alias-match counts: %s",
+            len(cleaned_texts), n_dropped_empty,
+            {a: sum(1 for m in article_matches if a in m) for a in assets},
+        )
 
         vocab_out: dict[str, dict[str, float]] = {}
+        rng = np.random.default_rng(42)
 
         for asset in assets:
-            aliases_lower = [a.lower() for a in ASSET_ALIASES.get(asset, [])]
-
-            # Positive set: Layer 1-matched articles
-            pos_texts: list[str] = []
-            neg_texts: list[str] = []
-
-            for art in all_articles:
-                body = art.get("body") or ""
-                headline = art.get("headline") or ""
-                text = (body.strip() if len(body.strip()) > 100 else headline.strip()).lower()
-                if not text:
-                    continue
-                if any(alias in text for alias in aliases_lower):
-                    pos_texts.append(text)
-                else:
-                    neg_texts.append(text)
-
-            if not pos_texts:
-                logger.warning("no positive examples for %s — skipping vocab build", asset)
+            aliases_lower = aliases_lower_by_asset[asset]
+            pos_idx = [i for i, m in enumerate(article_matches) if asset in m]
+            # Negatives: articles that matched SOME OTHER Senticast asset
+            # but NOT this one. Keeps the contrast within the 7-asset
+            # universe (auto vs. auto, crypto vs. crypto) instead of
+            # within the tech-heavy Benzinga corpus at large.
+            neg_idx = [
+                i for i, m in enumerate(article_matches)
+                if m and asset not in m
+            ]
+            if not pos_idx:
+                logger.warning("no positive examples for %s — skipping", asset)
+                vocab_out[asset] = {}
+                continue
+            if not neg_idx:
+                logger.warning("no peer-asset negatives for %s — skipping", asset)
                 vocab_out[asset] = {}
                 continue
 
-            # Sample negatives at 5× positive size
-            rng = np.random.default_rng(42)
-            n_neg = min(len(neg_texts), len(pos_texts) * 5)
-            neg_sample_idx = rng.choice(len(neg_texts), size=n_neg, replace=False)
-            neg_sample = [neg_texts[i] for i in neg_sample_idx]
+            n_neg = min(len(neg_idx), len(pos_idx) * 5)
+            neg_sample_idx = rng.choice(len(neg_idx), size=n_neg, replace=False)
+            neg_sample_idx = [neg_idx[i] for i in neg_sample_idx]
 
-            corpus = pos_texts + neg_sample
-            labels = [1] * len(pos_texts) + [0] * len(neg_sample)
+            corpus = [cleaned_texts[i] for i in pos_idx] + \
+                     [cleaned_texts[i] for i in neg_sample_idx]
 
             vectorizer = TfidfVectorizer(
-                max_features=5000,
+                max_features=2000,   # halved from 5000 to keep memory in check
                 ngram_range=(1, 2),
                 stop_words="english",
                 min_df=5,
+                # Token pattern explicitly excludes pure-digit tokens like
+                # leftover "8217" entity fragments that survive cleaning.
+                token_pattern=r"(?u)\b[A-Za-z][A-Za-z0-9\-']{2,}\b",
             )
             try:
                 tfidf_matrix = vectorizer.fit_transform(corpus)
@@ -348,29 +440,39 @@ class EntityDetector:
                 continue
 
             feature_names = vectorizer.get_feature_names_out()
-
-            # Mean TF-IDF weight in positive set vs negative set
-            pos_mean = np.asarray(tfidf_matrix[: len(pos_texts)].mean(axis=0)).flatten()
-            neg_mean = np.asarray(tfidf_matrix[len(pos_texts):].mean(axis=0)).flatten()
+            n_pos = len(pos_idx)
+            pos_mean = np.asarray(tfidf_matrix[:n_pos].mean(axis=0)).flatten()
+            neg_mean = np.asarray(tfidf_matrix[n_pos:].mean(axis=0)).flatten()
             discriminative = pos_mean - neg_mean
 
-            # Top-50 terms, excluding Layer 1 aliases
             top_idx = discriminative.argsort()[::-1]
             terms: dict[str, float] = {}
             for idx in top_idx:
                 term = feature_names[idx]
                 if any(alias in term or term in alias for alias in aliases_lower):
-                    continue  # skip alias terms already in Layer 1
+                    continue
+                if _is_css_fragment(term):
+                    continue
                 terms[term] = float(discriminative[idx])
                 if len(terms) >= 50:
                     break
 
             vocab_out[asset] = terms
-            logger.info("built vocab for %s | %d discriminative terms", asset, len(terms))
+            logger.info(
+                "built vocab for %s | pos=%d neg=%d | %d discriminative terms",
+                asset, len(pos_idx), len(neg_sample_idx), len(terms),
+            )
 
-        TFIDF_VOCAB_PATH.parent.mkdir(parents=True, exist_ok=True)
-        TFIDF_VOCAB_PATH.write_text(json.dumps(vocab_out, indent=2), encoding="utf-8")
-        logger.info("TF-IDF vocabulary saved → %s", TFIDF_VOCAB_PATH)
+            # Free per-asset vectorizer state before the next iteration so
+            # cumulative memory doesn't stack up across all 7 assets.
+            del vectorizer, tfidf_matrix, feature_names, pos_mean, neg_mean, discriminative, top_idx
+
+            TFIDF_VOCAB_PATH.parent.mkdir(parents=True, exist_ok=True)
+            TFIDF_VOCAB_PATH.write_text(json.dumps(vocab_out, indent=2), encoding="utf-8")
+            logger.info(
+                "TF-IDF vocabulary saved (partial %d/%d) → %s",
+                len(vocab_out), len(assets), TFIDF_VOCAB_PATH,
+            )
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────
