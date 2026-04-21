@@ -451,6 +451,7 @@ def run_price_discovery(
     best_events_path: Path = BEST_EVENTS_PATH,
     output_dir: Path = OUTPUT_DIR,
     interval: str = "5min",
+    rank_start: Optional[int] = None,
 ) -> list[dict]:
     """
     Generate price discovery curves for top events from car.py.
@@ -475,7 +476,15 @@ def run_price_discovery(
 
     results: list[dict] = []
 
-    for event in best_events:
+    # When rank_start is None (default) → emit the original
+    # {asset}_{date_HHMM} pattern matching architecture.md §6.6.
+    # When rank_start is an int → emit {rank:02d}_{asset}_{date} where
+    # rank increments from rank_start. Caller chooses a non-overlapping
+    # start per corpus (e.g. Benzinga --rank-start 1, GDELT --rank-start 4)
+    # to avoid cross-corpus collisions since best_events is per-corpus.
+    ranked = rank_start is not None
+    for i, event in enumerate(best_events):
+        rank = (rank_start + i) if ranked else None
         asset = event.get("asset", "")
         t0_str = event.get("t0", "")
         try:
@@ -486,7 +495,7 @@ def run_price_discovery(
             logger.warning("invalid t0 in best_events: %s", t0_str)
             continue
 
-        date_str = t0.strftime("%Y%m%d_%H%M")
+        date_str = t0.strftime("%Y%m%d") if ranked else t0.strftime("%Y%m%d_%H%M")
         bench = "ETH" if asset == "BTC" else ("BTC" if asset == "ETH" else "SPY")
 
         # Try real data — in order: live yfinance sub-hourly, then cached
@@ -546,7 +555,11 @@ def run_price_discovery(
             else f"{interval} bars"
         )
 
-        output_path = output_dir / f"chart_discovery_{asset}_{date_str}.png"
+        output_path = output_dir / (
+            f"chart_discovery_{rank:02d}_{asset}_{date_str}.png"
+            if ranked
+            else f"chart_discovery_{asset}_{date_str}.png"
+        )
         _make_chart(
             car, minutes, event, alpha_info, data_label, output_path,
             pre_minutes=60, post_minutes=180,
@@ -580,12 +593,22 @@ def main() -> None:
         "--output-dir", default=str(OUTPUT_DIR),
         help="Output directory for discovery charts.",
     )
+    parser.add_argument(
+        "--rank-start", type=int, default=None, metavar="N",
+        help="If set, emit filenames as chart_discovery_NN_ASSET_DATE.png "
+             "where NN increments from N (01 padded). Useful for curating "
+             "ranked Figure 2 / supplementary ordering across corpora "
+             "without collisions (e.g. Benzinga --rank-start 1 produces "
+             "01..03; GDELT --rank-start 4 produces 04..06). Default (None) "
+             "keeps the original {asset}_{date}_{HHMM}.png pattern.",
+    )
     args = parser.parse_args()
 
     results = run_price_discovery(
         best_events_path=Path(args.best_events),
         output_dir=Path(args.output_dir),
         interval=args.interval,
+        rank_start=args.rank_start,
     )
     logger.info("price_discovery complete | %d charts generated", len(results))
 
