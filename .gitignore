@@ -39,3 +39,79 @@ Thumbs.db
 
 # MCP server config — machine-local, no secrets but not project code
 .mcp.json
+
+# TLS / SSH key material — never committed
+*.pem
+*.key
+*.crt
+
+# Backtest generated outputs — jsonl/csv/parquet are regenerated each run.
+# Path registry layout (outputs/{corpus}/{date-range}/{events,results,charts,
+# ablation,extended}/) — legacy outputs/backtest/ kept for historical refs.
+#
+# Legacy outputs/backtest/ (pre-reorganization)
+outputs/backtest/*.jsonl
+outputs/backtest/**/*.jsonl
+outputs/backtest/*.csv
+outputs/backtest/**/*.csv
+outputs/backtest/*.parquet
+outputs/backtest/**/*.parquet
+outputs/backtest/chart_GM_[0-9]*.png
+outputs/backtest/chart_F_[0-9]*.png
+outputs/backtest/chart_STLA_[0-9]*.png
+outputs/backtest/chart_BTC_[0-9]*.png
+outputs/backtest/chart_ETH_[0-9]*.png
+outputs/backtest/chart_GLD_[0-9]*.png
+outputs/backtest/chart_SLV_[0-9]*.png
+
+# Corpus-structured outputs: events + raw CARs + extended/ablation runs are
+# regenerated from the corpus. Only small summary JSONs and submission-quality
+# charts belong in git.
+outputs/*/*/events/*.jsonl
+outputs/*/*/events/*.parquet
+outputs/*/*/results/car_results.csv
+outputs/*/*/results/*.parquet
+outputs/*/*/extended/
+outputs/*/*/ablation/
+
+# Per-asset chart dirs (many PNGs each) — exclude everything under charts/
+# EXCEPT the Phase 3 analysis subdirs (cohort, events, timeline, monotonicity,
+# aggregate_path).
+outputs/*/*/charts/*/
+!outputs/*/*/charts/cohort/
+!outputs/*/*/charts/events/
+!outputs/*/*/charts/timeline/
+!outputs/*/*/charts/monotonicity/
+!outputs/*/*/charts/aggregate_path/
+outputs/*/*/charts/chart_*_[0-9]*.png
+
+# Large archive binaries (full-corpus backups) — MANIFEST.txt still tracked.
+outputs/archive/**/*.jsonl
+outputs/archive/**/*.jsonl.*
+outputs/archive/**/*.parquet
+outputs/archive/**/*.csv
+
+# Per-event intraday cache — regenerated lazily by Polygon prefill.
+data/prices/intraday_cache/
+
+# Claude Code per-project run state
+.claude-work/
+.claude/scheduled_tasks.lock
+.claude/hooks/scheduled/
+
+# Run logs — ephemeral, regenerated each run
+outputs/logs/
+
+# Corpus runtime state — SQLite dedup store + checkpoints (large / ephemeral)
+data/corpus/seen_urls.db
+data/corpus/seen_urls.db-shm
+data/corpus/seen_urls.db-wal
+data/corpus/gkg_checkpoint.jsonl
+data/corpus/gdelt_export_checkpoint.json
+data/corpus/benzinga_checkpoint.json
+
+# Claude Code backend tool state
+backend/.claude/
+
+# Documents for report
+docs/final

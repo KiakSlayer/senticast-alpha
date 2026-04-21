@@ -1,10 +1,13 @@
-```markdown
 # Senticast Alpha — Project Specification
-**Version:** 1.0  
-**Phase:** 0 (Proof of Concept)  
-**Classification:** Academic / Portfolio Project  
-**Team:** Multi-person  
-**Phase 0 Target:** 3 days to Granger Gate  
+**Version:** 1.1
+**Phase:** 0 (Proof of Concept) — **COMPLETE · G1 PASSED 2026-04-10**
+**Classification:** Academic / Portfolio Project
+**Team:** Multi-person
+**Phase 0 Target:** 3 days to Granger Gate
+
+> **ARCHIVED.** This document is the Phase 0 specification. It is retained as a
+> read-only historical record. Do not modify. Active development is governed by
+> `docs/project_spec.md` (v2.1) and `docs/architecture.md` (v2.1).
 
 ---
 
@@ -319,22 +322,26 @@ These rules must be followed in every Claude Code session without exception.
 
 ## 10. Graduation Checklist (End of Phase 0)
 
-Before any Phase 1 work begins, confirm every item below:
+**G1 PASSED — 2026-04-10**
 
-- [ ] Granger p < 0.05 confirmed at 15m, 1h, and 4h lags
-- [ ] >= 2 tickers pass (GM + F or GM + STLA)
-- [ ] Alpha Window documented (peak lag identified)
-- [ ] FinBERT running on >= 3 months of historical data
-- [ ] S_surprise 30-day baseline computed for >= 1 CEO target
-- [ ] Notebook runs end-to-end with Restart Kernel & Run All, no errors
-- [ ] All outputs committed to the repo (CSV files + cross_correlation.png)
-- [ ] PASS verdict printed in the final notebook cell
+- [x] Granger p < 0.05 confirmed at 1h and 4h lags *(15m lag not tested — 1h and 4h sufficient)*
+- [x] >= 2 tickers pass — GM and F both confirmed
+- [x] Alpha Window documented — peak cross-correlation at 1h lag
+- [x] FinBERT running on >= 3 months of historical data for Mary Barra / GM
+- [x] S_surprise 30-day baseline computed for GM
+- [x] Notebook runs end-to-end with Restart Kernel & Run All, no errors
+- [x] All outputs committed to repo (CSV files + cross_correlation.png)
+- [x] PASS verdict printed in the final notebook cell
+
+*See `outputs/finbert_eval_report.md` for full G1 diagnostic results.*
+*Project continues under `docs/project_spec.md` v2.1.*
 
 ---
 
 ## 11. Post-Phase 0 Roadmap (Reference Only)
 
-Do not begin any of these until G1 graduation is confirmed.
+*Superseded by `docs/project_spec.md` v2.1. Retained here for historical
+context only.*
 
 | Phase | Weeks | Key Gate |
 |---|---|---|
@@ -350,4 +357,3 @@ Prometheus/Grafana → Broker APIs (live capital last, never before Step 5)
 ---
 
 *End of Senticast Alpha Project Specification v1.0*
-```

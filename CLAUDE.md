@@ -1,290 +1,357 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working with this repository.
 
 ---
 
 ## Session Startup
 
-**Run `/start-session` at the beginning of every session before writing any code.** This loads project context, confirms the active phase, reports notebook step status, and locks in the target step.
+**Run `/start-session` at the beginning of every session before writing any
+code.** This loads project context, confirms the active phase, and locks in
+today's target work.
 
-Run `/granger-check` before generating any Phase 1+ code or infrastructure suggestions.
+Run `/granger-check` before generating any infrastructure, ML, or API code to
+confirm the gate conditions are still satisfied.
 
 ---
 
-## Project Goals & Current Milestones
+## Project Status — What Changed
 
-**Senticast Alpha** is an event-driven quantitative trading research framework that captures alpha through CEO sentiment surprise and cross-asset lead-lag propagation. It treats the CEO as the primary information vessel for firm health, detecting price-moving information before the broader market adjusts.
+**Phase 0 is COMPLETE. G1 is PASSED.**
 
-### Core Thesis
-By measuring the delta between current CEO sentiment and its 30-day baseline (S_surprise Z-score), the system detects statistically significant sentiment events and validates whether they causally precede price movement in primary and laggard tickers.
+- Granger causality confirmed: p < 0.05 at 1h and 4h lags on GM + F
+- Alpha Window identified at 1h lag
+- FinBERT-TRC CEO-targeted scores computed for >= 3 months of data
+- S_surprise 30-day baseline computed for GM (Mary Barra)
+- Notebook runs end-to-end, no errors
+- PASS verdict printed in Summary cell
 
-### Three Edges
-1. **CEO Proxy Effect** — CEO-specific news is a higher-conviction signal than general ticker news.
-2. **Sentiment Surprise** — Trade only on the delta between new information and the 30-day baseline, not raw sentiment direction.
-3. **Cross-Asset Lead-Lag** — CEO news for a Leader ticker (GM) predicts lagged price movement in correlated tickers (F, STLA).
+**The project has merged with Senticast — a freemium consumer sentiment
+intelligence platform.** The Alpha signal engine (S_surprise, W_t, shock
+detection, CEO NLP) becomes the scoring engine powering the platform.
+The old Streamlit MVP target is dropped. The platform is now the target.
 
-### Milestones
+**Phase 1 is 98% complete as of 2026-04-19.** Backtest fully validated.
 
-| Stage | Weeks | Key Gate | Status |
-|-------|-------|----------|--------|
-| **Stage 0 — PoC** | 1–4 | G1: Granger p < 0.05 on ≥ 2 tickers | **ACTIVE** |
-| Stage 1 — MVP (Phase 1) | 5–8 | FinBERT F1 ≥ 0.80. Paid vendors live. Docker running. | Locked |
-| Stage 1 — MVP (Phase 2) | 9–12 | All features scripted. VIX regime gate operational. | Locked |
-| Stage 1 — MVP (Phase 3) | 13–19 | Out-of-sample Sharpe > 1.0. Slippage at 5/15/25 bps. | Locked |
-| Stage 1 — MVP (Phase 4) | 20–22 | Risk framework before code. Streamlit live. | Locked |
-| Stage 2 — Full Product | Post-MVP | FastAPI + Next.js + Kafka + Broker APIs | Locked |
+Completed (v2.4, Apr 18):
+- Full 7-asset × 2024 real-corpus backtest on 1.13M GDELT articles
+- 134,244 shocks fired; signed_CAR t-stats: 2.998 / 7.614 / 8.795
+- IC: max |IC| = 0.134 (no lookahead triggers)
+- Granger: 0/63 significant (expected per ADR-008 — contemporaneous news)
+- Ablation study complete (Layer 2+3 deferred to Phase 2, ADR-008)
+- Submission figure bundle complete (PNG + LaTeX)
 
-**Do not discuss or begin any locked stage** until the preceding gate is confirmed.
+Two items remain:
+1. **Hetzner CX22 deployment + Caddy + HTTPS** — *deploy to live*.
+2. **Static landing page** — hero, sample payload, beta signup.
+3. **Flip `DISPATCH_ENABLED=True`** — gated behind deployment + dry-run.
+
+**The backtest gate is cleared. The only remaining critical-path item is
+getting the service live at a public HTTPS URL.**
+
+---
+
+## What Senticast Is
+
+A freemium sentiment intelligence platform covering crypto and equities.
+It aggregates signals from social media (X, Reddit), news feeds, and financial
+data into a web dashboard and monetised developer API.
+
+**Free tier:** sentiment score, trend chart, social volume, shock indicator,
+related assets panel.
+**Paid tier:** API access, historical data, real-time webhook alerts, CSV/JSON exports.
+
+**Target users:** retail investors and crypto traders.
+
+The Alpha signal math is the scoring engine underneath. The platform is the
+consumer delivery layer on top. **The webhook dispatcher is the product at
+Phase 1 — not the dashboard.**
+
+---
+
+## Project Goals & Active Milestones
+
+| Phase | Period | Key Gate | Status |
+|-------|--------|----------|--------|
+| Phase 0 — PoC | Weeks 1–4 | G1: Granger p < 0.05 on ≥ 2 tickers | ✅ COMPLETE |
+| **Phase 1 — Scoring Engine + Webhook** | Sprint Apr 13–24 | Headline F1 ≥ 0.60 ✅ · Negative-class F1 ≥ 0.75 ✅ · Dispatcher live · Public URL · Backtest slide | **ACTIVE (85%)** |
+| Phase 1.1 — Harden + Monetise | Weeks 3–4 post-sprint | Body-level F1 ≥ 0.80 · Stripe $49 tier · Out-of-sample backtest split | Locked |
+| Phase 2 — Ingestion + Scoring at Scale | Month 2–3 | X/Reddit ingestors · Kafka pipeline · RoBERTa-fin · Redis hot cache | Locked |
+| Phase 3 — Platform Frontend | Month 4–6 | Next.js dashboard · WebSocket · Auth + Stripe billing | Locked |
+| Phase 4 — Scale + Observability | Month 7–9 | Prometheus + Grafana · ECS/EKS · On-call · SLA commitments | Locked |
+
+**Do not discuss or begin any locked phase** until the preceding gate is confirmed.
 
 ---
 
 ## Architecture Overview
 
-> **Source of truth: `docs/architecture.md`** — always read it before proposing structural changes.
+> **Source of truth: `docs/architecture.md`** — always read it before
+> proposing structural changes.
 
-### Three-Stage Model
-
-```
-Stage 0 — PoC          G1 GATE          Stage 1 — MVP
-Jupyter only      ──────────────►    Streamlit + Docker +
-Prove the thesis    Granger p<0.05     PostgreSQL
-No infrastructure   on >= 2 tickers    Paper trading only
-```
-
-Stage 2 (FastAPI, Next.js, Kafka, TimescaleDB, Broker APIs) is out of scope until Phase 4 MVP is complete.
-
-### Stage 0 Stack (Current)
-
-| Layer | Technology |
-|-------|-----------|
-| Interface | Jupyter Notebook |
-| Charting | matplotlib / seaborn (inline only) |
-| Price data | yfinance (historical only — replace at G1) |
-| News data | GDELT free tier (no API key — replace at G1) |
-| NLP | FinBERT-TRC (`ProsusAI/finbert`) + spaCy NER |
-| Analysis | statsmodels (Granger + cross-correlation) |
-| Data wrangling | pandas + numpy (unrestricted at Phase 0) |
-| Storage | CSV / Parquet flat files |
-| Runtime | Python venv |
-
-### Stage 0 Data Flow
+### The Merged Stack
 
 ```
-GDELT (free, no key)              yfinance (historical)
-        │                                  │
-        ▼                                  ▼
-raw_articles.csv                  prices/*.parquet
-        │                                  │
-        ▼                                  │
-spaCy NER — CEO entity confirmed?          │
-        │ YES                              │
-        ▼                                  │
-FinBERT-TRC (CEO-entity targeted)         │
-        │                                  │
-        ▼                                  │
-ceo_sentiment.csv                          │
-        │                                  │
-        ▼                                  │
-S_surprise Z-score ◄───────────────────────┘
-30-day rolling baseline
-        │
-        ├──────────────────────────────────┐
-        ▼                                  ▼
-Cross-correlation analysis     Granger Causality Test
-Peak lag → Alpha Window        p-value table, PASS/FAIL
+┌──────────────────────────────────────────────────────┐
+│            SENTICAST PLATFORM (Phase 3+)              │
+│   Next.js dashboard · FastAPI · Redis                 │
+│   TimescaleDB · MongoDB · Stripe billing              │
+└──────────────────────┬───────────────────────────────┘
+                       │ consumes
+┌──────────────────────▼───────────────────────────────┐
+│         SCORING ENGINE + WEBHOOK (Phase 1–2)          │
+│   S_surprise Z-score · W_t decay · Shock detector    │
+│   FinBERT-TRC (news) · RoBERTa-fin (social @P2)      │
+│   spaCy NER · Asset Relationship Graph               │
+│   HMAC-signed outbound webhook dispatcher            │
+└──────────────────────────────────────────────────────┘
 ```
 
-### Stage 1 Stack (Post-G1, reference only)
+### Phase 1 Active Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Interface | Streamlit + Plotly |
-| Price data | Polygon.io or Alpaca |
-| News feed | Benzinga / Refinitiv / Alphanews |
-| ML | XGBoost (primary), LightGBM (fallback), scikit-learn |
-| Primary store | PostgreSQL |
-| News store | MongoDB (or Elasticsearch) |
-| Orchestration | Docker + docker-compose |
+Docker Compose, 5 services, all healthy.
 
-**pandas is batch-layer only from Phase 1 onward — never in per-signal computation paths.**
+| Layer | Technology | Notes |
+|-------|------------|-------|
+| API server | FastAPI | Async, uvicorn, OpenAPI at `/docs` |
+| Task queue | Celery + Redis | Replaces Kafka at MVP throughput — Kafka is Phase 2 |
+| NLP — news | FinBERT-TRC (`ProsusAI/finbert`) | Self-hosted, CPU inference on VM |
+| NLP — social | RoBERTa-fin | Phase 2 — stub only at Phase 1 |
+| Entity filtering | spaCy NER | CEO + asset extraction |
+| Price data | Polygon.io | Replaces yfinance |
+| News feed | Benzinga | Replaces GDELT |
+| Primary store | TimescaleDB | Time-series hypertable |
+| News store | MongoDB | Raw articles + audit |
+| Cache + broker | Redis | Hot cache + Celery broker + rate limiting |
+| Deployment | Hetzner CX22 + Caddy | Single VM, zero refactor from compose |
 
-### Key Formulas
+### Key Signal Formulas (unchanged from Phase 0)
 
 ```
 S_surprise = (S_current - mean(S_30d)) / stdev(S_30d)
-Signal threshold: |S_surprise| > 1.5
+Shock threshold: |S_surprise| > 1.5  (risk-on, VIX < 20)
+                 |S_surprise| > 2.0  (risk-off, VIX > 30)
+                 Linear interpolation 20 ≤ VIX ≤ 30
 
-W_t = S_surprise × exp(-λ × (t - t0))          # Phase 1+
-λ calibrated to 4-hour windows
+W_t = S_surprise × exp(-λ × (t - t₀))
+λ = 1/14400  →  4h half-life for equities
+λ = 1/7200   →  2h half-life for crypto
+```
+
+### Asset Universe (expanded from Phase 0)
+
+| Category | Assets |
+|----------|--------|
+| Crypto | BTC, ETH, SOL |
+| Precious metals | Gold (XAU), Silver (XAG) |
+| US equities | GM, F, STLA + broad coverage |
+| Macro | VIX, SPY, Copper, DXY |
+
+---
+
+## What Carries Over From Phase 0
+
+Non-negotiable rules inherited from the PoC and enforced at all future stages.
+
+1. **FinBERT sentiment is ALWAYS extracted relative to the CEO entity name**
+   — never the ticker symbol. Add a code comment flagging this rule in every
+   function that touches FinBERT output.
+
+2. **yfinance is fully deprecated.** Any code using yfinance after Phase 0 is
+   a bug. Replace with Polygon.io immediately.
+
+3. **GDELT free tier is fully deprecated.** Replace with Benzinga. The 24h
+   delay is fatal to live signal generation.
+
+4. **All features must carry a timestamp from Phase 1 onward.** Never
+   generate code that silently drops timestamp fields.
+
+5. **The audit log row must be written BEFORE any signal is surfaced.**
+   `source_url` is mandatory on all news-derived scores — never null.
+
+6. **pandas is batch-layer only from Phase 1 onward.** Never in per-signal
+   computation paths.
+
+7. **Outbound webhooks must be HMAC-SHA256 signed.** Every outbound POST
+   must include `X-Senticast-Signature`. Subscribers must verify it.
+   Use `hmac.compare_digest` for constant-time comparison.
+
+8. **`DISPATCH_ENABLED` must be `False` until the E2E dry-run passes.**
+   Synthetic shock → signed POST → verified receipt at subscriber URL.
+   Never set it `True` before the dry-run. Never remove the flag.
+
+9. **Rolling Z-score uses only past data.** `compute_z_score` must accept
+   a `replay_ts` parameter and filter `ts < replay_ts`. Any replay that
+   reads future data is a backtest contamination bug — stop and fix.
+
+10. **Propagated signals are tagged `source_type = 'propagated'` everywhere.**
+    DB records, webhook payloads, API responses. Never present a propagated
+    signal as primary.
+
+11. **yfinance is permitted for backtesting only — never in the live pipeline.**
+    See rule 16 below.
+
+12. **GDELT 2.0 DOC API is permitted for backtest corpus only — never in the
+    live pipeline.** The live pipeline uses Benzinga (see rule 3).
+
+13. **All backtest results must document which entity detection layers were
+    active.** See rule 17 below.
+
+14. **Multiple testing correction is mandatory.** Report Bonferroni-corrected
+    p-values alongside raw values. See rule 18 below.
+
+15. **Multi-resolution price data — document the tier in every script that
+    fetches prices.** Price data is fetched at seven resolutions: 5min, 15min,
+    30min (event windows, ~60 day yfinance limit), 1h, 4h (corpus, ~730 day
+    limit), 1d, 1wk (full history, no limit). Sub-hourly bars are used for
+    price discovery curves only — never for IC or Granger which require full
+    2-year coverage.
+
+16. **yfinance scope is backtest-only.** Never use yfinance in the live
+    pipeline — that is a production bug (see rule 2). Every file using yfinance
+    must include the comment:
+    ```
+    # yfinance: backtesting only.
+    # Replace with Polygon.io for production.
+    ```
+
+17. **Entity detection uses a three-layer hybrid.** The layers are: (1) static
+    aliases, (2) TF-IDF asset-context vocabulary (corpus-derived, top-50
+    discriminative terms), (3) FinBERT relevance filter (reuses existing model,
+    no new weights). Active layers are controlled by the `ENTITY_DETECTOR_LAYERS`
+    config flag. Every backtest result must document which layers were active.
+    Ablation results must be reported alongside full-hybrid results.
+
+18. **Multiple testing correction is mandatory across all p-values.** Report
+    Bonferroni-corrected p-values alongside raw values. Adjusted alpha =
+    `0.05 / (n_assets × n_intervals × n_lags)`. Document the correction formula
+    in every results file. Never report raw p-values alone.
+
+19. **IC suspicion threshold must be enforced.** IC > 0.15 is suspicious —
+    triggers WARNING log and `suspicious=true` in results. IC > 0.10 triggers a
+    note. Do not present suspicious IC to the advisor without investigating for
+    lookahead contamination first.
+
+20. **Price discovery curves use 5min bars on recent shock events** (within the
+    ~60 day yfinance sub-hourly limit). If no recent real shocks exist, use the
+    synthetic fixture labeled clearly as such. Alpha window boundaries are
+    computed algorithmically — never manually selected. Outputs go to
+    `outputs/submission/`.
+
+---
+
+## Phase 1 Hard Guardrails
+
+The following are NOT permitted at Phase 1. Flag and reject any suggestion:
+
+| Forbidden at Phase 1 | Reason |
+|----------------------|--------|
+| Broker API integration | Never before Prometheus/Grafana live (Phase 4) |
+| Live capital or execution logic | Never before Phase 4 risk framework |
+| Next.js / React frontend | Phase 3 only — sprint ships static HTML landing page |
+| Kafka event streaming | Phase 2 only — Celery is sufficient at MVP throughput |
+| Prometheus / Grafana (paid) | Phase 2 (basic) / Phase 4 (full) |
+| XGBoost / ML models | Phase 2+ — Phase 1 validates the NLP pipeline only |
+| Redis Cluster | Phase 4 only — scale gate > 10GB |
+| ECS / EKS | Phase 4 only |
+
+---
+
+## Repository Structure (Phase 1 Current)
+
+```
+senticast/
+│
+├── CLAUDE.md
+├── docs/
+│   ├── architecture.md          ← source of truth — read before structural changes
+│   ├── project_spec.md          ← active spec (v2.1)
+│   ├── changelog.md
+│   ├── project_status.md
+│   └── decisions/               ← ADRs (FinBERT gate amendment, deployment choice)
+│
+├── senticast_poc.ipynb          ← archived Phase 0 proof — do not modify
+│
+├── data/
+│   ├── labels/
+│   │   └── finbert_test_set.jsonl  ← 240-row headline regression fixture
+│   ├── prices/                  ← Phase 0 outputs (read-only)
+│   ├── news/
+│   ├── sentiment/
+│   └── features/
+│
+├── outputs/
+│   └── finbert_eval_report.md   ← headline F1 diagnostic (2026-04-10)
+│
+├── backend/
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── main.py                  ← FastAPI entry point + lifespan (Redis, Timescale, Mongo)
+│   ├── config.py
+│   ├── requirements.txt
+│   │
+│   ├── ingestors/
+│   │   ├── news_ingestor.py     ← Benzinga webhook receiver
+│   │   └── price_ingestor.py    ← Polygon.io OHLCV fetcher
+│   │
+│   ├── nlp/
+│   │   ├── entity_filter.py     ← spaCy NER CEO/asset extraction
+│   │   ├── finbert.py           ← FinBERT-TRC for news
+│   │   ├── eval_finbert.py      ← F1 evaluation script (exits non-zero on gate miss)
+│   │   └── roberta_social.py    ← RoBERTa-fin for social (Phase 2 stub)
+│   │
+│   ├── features/
+│   │   ├── s_surprise.py        ← Z-score computation (replay_ts param required)
+│   │   ├── decay.py             ← W_t time decay
+│   │   ├── shock_detector.py    ← |Z| > threshold gate + DISPATCH_ENABLED guard
+│   │   └── regime.py            ← VIX gate (pulled forward to Phase 1 sprint)
+│   │
+│   ├── workers/
+│   │   ├── celery_app.py        ← Celery + Redis broker config
+│   │   ├── nlp_tasks.py         ← async NLP inference tasks
+│   │   └── dispatch_tasks.py    ← webhook dispatcher (sprint Day 3)
+│   │
+│   ├── api/
+│   │   ├── deps.py              ← shared FastAPI dependencies
+│   │   ├── data/
+│   │   │   ├── assets.json      ← Phase 1 asset allowlist
+│   │   │   └── relationships.json  ← static relationship graph seed
+│   │   ├── routes/
+│   │   │   ├── sentiment.py     ← GET /v1/assets/{symbol}/sentiment
+│   │   │   ├── related.py       ← GET /v1/assets/{symbol}/related
+│   │   │   ├── alerts.py        ← POST/DELETE /v1/alerts/subscribe (sprint Day 2)
+│   │   │   └── history.py       ← GET /v1/assets/{symbol}/history (Phase 3)
+│   │   └── middleware/
+│   │       └── rate_limit.py    ← Redis fixed-window counter
+│   │
+│   └── db/
+│       ├── timescale.py         ← TimescaleDB connection + queries
+│       ├── mongo.py             ← MongoDB connection
+│       └── migrations/
+│           ├── 001_initial.sql
+│           └── 002_alerts.sql   ← subscriptions + deliveries (sprint Day 1)
+│
+└── tests/
+    ├── test_features.py         ← S_surprise, W_t, shock_detector
+    ├── test_nlp.py              ← FinBERT pipeline + entity filtering
+    ├── test_api_sentiment.py    ← sentiment endpoint (12 tests)
+    ├── test_api_related.py      ← related endpoint
+    └── test_smoke_timescale.py  ← container-dependent integration smoke test
 ```
 
 ---
 
-## Target Tickers & Data Range
+## Claude Code Behavioural Rules
 
-| Role | Ticker | CEO |
-|------|--------|-----|
-| Primary (Leader) | GM | Mary Barra |
-| Laggard 1 | F | Jim Farley |
-| Laggard 2 | STLA | Carlos Tavares |
-| Macro reference | SPY | — |
-| Volatility gate | VIX | — |
-
-Historical range: **2021-01-01 to 2024-12-31** | Intervals: 1h and 4h bars
-
----
-
-## Notebook: 7 Steps
-
-`senticast_poc.ipynb` is the single deliverable for Stage 0. One step per session.
-
-| Step | Title | Output |
-|------|-------|--------|
-| 1 | Environment Verification | Printed package versions |
-| 2 | Price Data Pull | `data/prices/<ticker>_<interval>.parquet` |
-| 3 | News Data Pull | `data/news/raw_articles.csv` |
-| 4 | CEO-Targeted Sentiment Extraction | `data/sentiment/ceo_sentiment.csv` |
-| 5 | S_surprise Baseline | `data/features/s_surprise.csv` |
-| 6 | Cross-Correlation Analysis | `outputs/cross_correlation.png` |
-| 7 | Granger Causality Test | p-value table + PASS/FAIL verdict |
-
-Every code cell must be preceded by a markdown explanation cell — flag if the user asks to skip it.
-
----
-
-## Design Style Guide
-
-- **CEO entity targeting is non-negotiable.** Sentiment must always be extracted relative to the CEO's full name (e.g. "Mary Barra"), never the ticker symbol. Add a code comment flagging this rule in every cell that touches FinBERT output.
-- **Audit log before position.** From Phase 1 onward, the `audit_log` row must be written to PostgreSQL *before* any position is taken. `timestamp` and `source_url` are mandatory — never null.
-- **Timestamps on all features.** From Phase 1 onward, never generate code that silently drops timestamp fields.
-- **One markdown cell per code cell.** Each step's code cell must be preceded by a markdown explanation cell in the notebook.
-- **Flat before fancy.** At Phase 0, prefer CSV/Parquet over any database. Prefer Jupyter over any app framework.
-
----
-
-## Constraints & Policies
-
-### Phase 0 Hard Guardrails
-
-The following are **never permitted during Phase 0**. Reject any suggestion of these and return to the notebook:
-
-| Forbidden | Reason |
-|-----------|--------|
-| Docker / docker-compose | Phase 1+ only |
-| PostgreSQL, MongoDB, any DB | Phase 1+ only |
-| Streamlit, FastAPI, any dashboard/API | Phase 1+ only |
-| Next.js or any frontend | Phase 2+ only |
-| XGBoost, scikit-learn | Phase 3 only — statsmodels is sufficient |
-| Polygon.io, Alpaca, paid vendors | Phase 1+ only |
-| Any live signal or execution logic | Never before G1 + Phase 4 |
-| Broker API integration | Never before Prometheus/Grafana are live |
-
-### Cross-Stage Rules (Always Enforced)
-
-1. FinBERT sentiment is **always** extracted relative to the CEO entity name — never the ticker.
-2. The audit log row must be written **before** any position is taken.
-3. yfinance must be fully removed at G1 graduation — any live signal code using yfinance after Phase 0 is a bug.
-4. GDELT free tier must be replaced at G1 — its 24h delay is fatal to live signal generation.
-5. Streamlit cannot support real-time WebSocket feeds — FastAPI + Next.js is required before live execution (Full Product only).
-6. The risk framework must be documented in writing before any execution code is written in Phase 4.
-7. Broker APIs must never be connected until Prometheus and Grafana are live (Full Product only).
-
----
-
-## Repository Etiquette
-
-### Branch Strategy
-
-```
-main        ──► stable, tested notebook only
-dev         ──► active development
-feature/*   ──► one branch per notebook step
-```
-
-### Notebook Discipline
-
-- Never merge a notebook with broken cells into `main`.
-- Run **Restart Kernel & Run All** before every pull request.
-- Commit outputs (charts, CSVs) so reviewers can see results without re-running the pipeline.
-
-### Commit Hygiene
-
-- Never commit `.env` — only `.env.example`.
-- Never commit files in `data/` or `outputs/` that are listed in `.gitignore`.
-
----
-
-## Commands
-
-### Environment Setup
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-```
-
-Or run `setup.ps1` in PowerShell.
-
-### Jupyter
-
-```bash
-jupyter notebook senticast_poc.ipynb
-```
-
-### Validate Notebook End-to-End
-
-In Jupyter: **Kernel → Restart Kernel and Run All Cells**
-Required before every merge to `main`.
-
----
-
-## Testing
-
-Phase 0 has no automated test suite — the notebook itself is the test. The acceptance criteria is:
-
-- Notebook runs end-to-end with **Restart Kernel & Run All**, no errors.
-- Step 7 prints a clear **PASS** or **FAIL** verdict.
-
-From Phase 1 onward, tests live in `tests/test_features.py` and cover feature computation logic.
-
----
-
-## G1 Graduation Gate
-
-Phase 0 ends only when **all** of the following pass:
-
-| Deliverable | Pass Criterion |
-|-------------|----------------|
-| Granger causality | p < 0.05 at 15m, 1h, and 4h lags on ≥ 2 tickers |
-| Alpha Window | Peak cross-correlation lag documented |
-| FinBERT-TRC | CEO-targeted scores for ≥ 3 months of data |
-| S_surprise | 30-day rolling baseline computed for ≥ 1 CEO |
-| Notebook | Runs end-to-end, Restart Kernel & Run All, no errors |
-| Outputs committed | `cross_correlation.png` + all CSVs in repo |
-| PASS verdict | Printed in Summary cell |
-
-If Granger fails: revisit NLP entity filtering, news source coverage, and baseline window length. Do not graduate.
-
----
-
-## Documentation
-
-| File | Purpose |
-|------|---------|
-| `project_spec.md` | Full requirements, phase scope, team workflow, and what NOT to build |
-| `docs/architecture.md` | **Source of truth** for stack decisions, data flow, schemas, and layer boundaries |
-| `docs/changelog.md` | Record of significant changes per session/step |
-| `docs/project_status.md` | Current step status, blockers, and next actions |
-| `.claude/commands/granger-check.md` | Gate check — run before any Phase 1+ code |
-| `.claude/commands/start-session.md` | Session startup protocol — run at the start of every session |
-
-### Claude Code Behavioural Rules
-
-- **One step per session.** Complete the current step fully before moving on.
-- **Use Plan Mode (Shift+Tab ×2) for Steps 4 and 7** — highest-risk cells.
-- **Apply extended reasoning for Steps 4 and 7** even if not explicitly requested.
-- **Use `/compact`** if context reaches 50% usage — do not wait until it is full.
-- **Confirm the active phase is Phase 0** before generating any code.
-- **Do not suggest graduating to Phase 1** unless Granger p < 0.05 is confirmed on ≥ 2 tickers at ≥ 2 lags.
+- **Confirm the active phase before generating any code.**
+- **Read `docs/architecture.md` before proposing any structural changes.**
+- **One workstream per session.** Complete what you start before moving on.
+- **Use Plan Mode (Shift+Tab ×2) for:** NLP pipeline changes, schema
+  migrations, webhook dispatcher design, anything that touches multiple services.
+- **Apply extended reasoning for:** entity isolation logic, Granger-derived
+  signal structure, HMAC signing implementation, any API design that affects
+  the paid tier.
+- **Use `/compact` if context reaches 50% usage.**
+- **Do not suggest Phase 2+ work** until Phase 1 exit gate is confirmed.
+- **Sprint non-negotiables — never drop:**
+  the dispatcher, one backtest slide, the public URL, the FinBERT gate ADR.

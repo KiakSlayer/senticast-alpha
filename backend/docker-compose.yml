@@ -1,0 +1,87 @@
+# Senticast Phase 1 — full local stack
+# Run from the backend/ directory: docker-compose up --build
+#
+# Requires a .env file at the project root (one level up).
+# Copy .env.example → .env and fill in POLYGON_API_KEY and BENZINGA_API_KEY.
+
+services:
+
+  # ── FastAPI backend ──────────────────────────────────────────────────────
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: ../.env
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ── Celery NLP worker ────────────────────────────────────────────────────
+  celery_worker:
+    build: .
+    env_file: ../.env
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: celery -A workers.celery_app worker --loglevel=info --concurrency=2
+
+  # ── TimescaleDB (PostgreSQL 15 + timescaledb extension) ──────────────────
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    environment:
+      POSTGRES_USER: senticast
+      POSTGRES_PASSWORD: senticast
+      POSTGRES_DB: senticast
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+      # Migration SQL files run automatically on first container start
+      - ./db/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U senticast -d senticast"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── MongoDB 7 ────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "--quiet"]
+      interval: 15s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+
+  # ── Redis 7 ──────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  timescaledb_data:
+  mongodb_data:

@@ -1,0 +1,240 @@
+{"id": "hl_0000", "gold_label": "positive", "rationale": "CEO affirms Chrysler as pillar with future, supportive framing"}
+{"id": "hl_0001", "gold_label": "neutral", "rationale": "Routine product test drive, no financial signal"}
+{"id": "hl_0002", "gold_label": "negative", "rationale": "Chip shortage extending into 2022 hurts production outlook"}
+{"id": "hl_0003", "gold_label": "neutral", "rationale": "Stepping down from outside board, routine corporate move"}
+{"id": "hl_0004", "gold_label": "negative", "rationale": "CEO warns EV push threatens jobs and quality"}
+{"id": "hl_0005", "gold_label": "neutral", "rationale": "CEO opinion on regulation, general commentary"}
+{"id": "hl_0006", "gold_label": "negative", "rationale": "Chip crisis fractured supplier relationships, industry pain"}
+{"id": "hl_0007", "gold_label": "neutral", "rationale": "Media advisory about upcoming webcast, routine"}
+{"id": "hl_0008", "gold_label": "neutral", "rationale": "Opinion/commentary on EV mandate origin"}
+{"id": "hl_0009", "gold_label": "negative", "rationale": "CEO blasts electrification mandates, adversarial tone"}
+{"id": "hl_0010", "gold_label": "negative", "rationale": "Opinion piece accusing CEO of telling fairytales"}
+{"id": "hl_0011", "gold_label": "negative", "rationale": "Labor dispute over absenteeism despite earnings"}
+{"id": "hl_0012", "gold_label": "negative", "rationale": "CEO under fire for pay called indecent by unions"}
+{"id": "hl_0013", "gold_label": "negative", "rationale": "Warning of EV battery shortage and Asia reliance"}
+{"id": "hl_0014", "gold_label": "negative", "rationale": "Long-term battery/raw material supply issues flagged"}
+{"id": "hl_0015", "gold_label": "negative", "rationale": "Long-term battery supply issues warning"}
+{"id": "hl_0016", "gold_label": "positive", "rationale": "Plans to launch first EV in India, expansion"}
+{"id": "hl_0017", "gold_label": "neutral", "rationale": "Opinion about France, not directly financial"}
+{"id": "hl_0018", "gold_label": "neutral", "rationale": "Macro commentary on India economic position"}
+{"id": "hl_0019", "gold_label": "neutral", "rationale": "Macro commentary on India economic position"}
+{"id": "hl_0020", "gold_label": "positive", "rationale": "Potential EV manufacturing expansion in India"}
+{"id": "hl_0021", "gold_label": "neutral", "rationale": "Macro commentary on India"}
+{"id": "hl_0022", "gold_label": "neutral", "rationale": "CES keynote announcement, routine"}
+{"id": "hl_0023", "gold_label": "neutral", "rationale": "Profile headline with no directional tilt"}
+{"id": "hl_0024", "gold_label": "neutral", "rationale": "Interview about brand strategy"}
+{"id": "hl_0025", "gold_label": "negative", "rationale": "CEO says may shutter more plants, high EV costs"}
+{"id": "hl_0026", "gold_label": "negative", "rationale": "CEO critical of Euro 7 rules, regulatory friction"}
+{"id": "hl_0027", "gold_label": "neutral", "rationale": "Routine executive appointment"}
+{"id": "hl_0028", "gold_label": "neutral", "rationale": "Routine Q&A interview"}
+{"id": "hl_0029", "gold_label": "positive", "rationale": "EVs profitable in US and Europe, good news"}
+{"id": "hl_0030", "gold_label": "negative", "rationale": "Tensions with Italy implied, CEO trying to ease"}
+{"id": "hl_0031", "gold_label": "positive", "rationale": "Shareholders approve CEO pay package, vote of confidence"}
+{"id": "hl_0032", "gold_label": "negative", "rationale": "UAW calls for CEO resignation, direct negative"}
+{"id": "hl_0033", "gold_label": "negative", "rationale": "Successor search initiated, CEO being replaced"}
+{"id": "hl_0034", "gold_label": "negative", "rationale": "Successor search initiated"}
+{"id": "hl_0035", "gold_label": "negative", "rationale": "Successor search begins"}
+{"id": "hl_0036", "gold_label": "neutral", "rationale": "Planned retirement announcement, orderly succession"}
+{"id": "hl_0037", "gold_label": "neutral", "rationale": "Management reorganization under CEO leadership"}
+{"id": "hl_0038", "gold_label": "neutral", "rationale": "Planned retirement announcement"}
+{"id": "hl_0039", "gold_label": "neutral", "rationale": "Planned retirement and new CFO appointment"}
+{"id": "hl_0040", "gold_label": "negative", "rationale": "Retirement amid North America struggles"}
+{"id": "hl_0041", "gold_label": "negative", "rationale": "Stock dips on retirement news"}
+{"id": "hl_0042", "gold_label": "negative", "rationale": "Retirement amid North America struggles"}
+{"id": "hl_0043", "gold_label": "negative", "rationale": "Retirement amid North American struggles"}
+{"id": "hl_0044", "gold_label": "negative", "rationale": "Poor performance this year, attempting to fix"}
+{"id": "hl_0045", "gold_label": "negative", "rationale": "CEO resigns amid waning sales"}
+{"id": "hl_0046", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0047", "gold_label": "negative", "rationale": "CEO resigns amid sales struggles"}
+{"id": "hl_0048", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0049", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0050", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0051", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0052", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0053", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0054", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0055", "gold_label": "negative", "rationale": "CEO steps down effective immediately, abrupt"}
+{"id": "hl_0056", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0057", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0058", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0059", "gold_label": "negative", "rationale": "CEO steps down, sudden departure"}
+{"id": "hl_0060", "gold_label": "negative", "rationale": "CEO resigns"}
+{"id": "hl_0061", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0062", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0063", "gold_label": "negative", "rationale": "CEO resigns as carmaker struggles"}
+{"id": "hl_0064", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0065", "gold_label": "negative", "rationale": "Resigns amid slumping sales and boardroom clashes"}
+{"id": "hl_0066", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0067", "gold_label": "negative", "rationale": "CEO resigns amid ongoing struggles"}
+{"id": "hl_0068", "gold_label": "negative", "rationale": "CEO steps down"}
+{"id": "hl_0069", "gold_label": "negative", "rationale": "CEO suddenly resigns"}
+{"id": "hl_0070", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0071", "gold_label": "negative", "rationale": "CEO steps down amid slumping sales"}
+{"id": "hl_0072", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0073", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0074", "gold_label": "negative", "rationale": "CEO resigns amid US problems, falling profits"}
+{"id": "hl_0075", "gold_label": "negative", "rationale": "CEO out a year before planned exit"}
+{"id": "hl_0076", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0077", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0078", "gold_label": "negative", "rationale": "CEO resigns amid US problems and falling sales"}
+{"id": "hl_0079", "gold_label": "negative", "rationale": "CEO resigns amid slumping sales"}
+{"id": "hl_0080", "gold_label": "neutral", "rationale": "Twitter exchange, no financial signal"}
+{"id": "hl_0081", "gold_label": "neutral", "rationale": "Twitter exchange, no financial signal"}
+{"id": "hl_0082", "gold_label": "neutral", "rationale": "CEO joins Harley board, routine governance"}
+{"id": "hl_0083", "gold_label": "positive", "rationale": "Teases upcoming electric Bronco, product excitement"}
+{"id": "hl_0084", "gold_label": "positive", "rationale": "Hints at future electric Bronco, product excitement"}
+{"id": "hl_0085", "gold_label": "positive", "rationale": "Reveals ambitious future EV plans"}
+{"id": "hl_0086", "gold_label": "positive", "rationale": "Company showing signs of revival under CEO"}
+{"id": "hl_0087", "gold_label": "neutral", "rationale": "Investment performance question, no clear tilt"}
+{"id": "hl_0088", "gold_label": "positive", "rationale": "Bronco essentially sold out two years, strong demand"}
+{"id": "hl_0089", "gold_label": "neutral", "rationale": "Personal interest piece about racing"}
+{"id": "hl_0090", "gold_label": "neutral", "rationale": "Product hype commentary"}
+{"id": "hl_0091", "gold_label": "negative", "rationale": "Op-ed criticizing puff piece about CEO"}
+{"id": "hl_0092", "gold_label": "negative", "rationale": "Op-ed implying Farley needs political etiquette lessons"}
+{"id": "hl_0093", "gold_label": "positive", "rationale": "Reveals exciting new Bronco DR teaser"}
+{"id": "hl_0094", "gold_label": "negative", "rationale": "CEO concedes Tesla does EVs better"}
+{"id": "hl_0095", "gold_label": "negative", "rationale": "CEO concedes Tesla does EVs better"}
+{"id": "hl_0096", "gold_label": "positive", "rationale": "Plan to double EV production capacity"}
+{"id": "hl_0097", "gold_label": "positive", "rationale": "Positive framing: doubled EV ambitions"}
+{"id": "hl_0098", "gold_label": "neutral", "rationale": "Personal racing achievement, not financial"}
+{"id": "hl_0099", "gold_label": "neutral", "rationale": "Upcoming media appearance announcement"}
+{"id": "hl_0100", "gold_label": "positive", "rationale": "Named MotorTrend Person of the Year, major award"}
+{"id": "hl_0101", "gold_label": "neutral", "rationale": "Opinion about other automakers, commentary"}
+{"id": "hl_0102", "gold_label": "negative", "rationale": "Tough day for Ford investors"}
+{"id": "hl_0103", "gold_label": "positive", "rationale": "Shares pop on EV spinoff report"}
+{"id": "hl_0104", "gold_label": "neutral", "rationale": "Speculation about EV business spinoff"}
+{"id": "hl_0105", "gold_label": "neutral", "rationale": "Strategy piece about catching Tesla"}
+{"id": "hl_0106", "gold_label": "positive", "rationale": "Pricing offset costs, sees Q2 improvement"}
+{"id": "hl_0107", "gold_label": "positive", "rationale": "Pricing offset costs, sees Q2 improvement"}
+{"id": "hl_0108", "gold_label": "neutral", "rationale": "Personal car feature story"}
+{"id": "hl_0109", "gold_label": "neutral", "rationale": "Podcast launch announcement"}
+{"id": "hl_0110", "gold_label": "neutral", "rationale": "Upcoming conference appearance announcement"}
+{"id": "hl_0111", "gold_label": "positive", "rationale": "Named Automotive Hall of Fame Industry Leader"}
+{"id": "hl_0112", "gold_label": "positive", "rationale": "Named 2022 Industry Leader, award"}
+{"id": "hl_0113", "gold_label": "positive", "rationale": "Product power reveal, hype for new Bronco Raptor"}
+{"id": "hl_0114", "gold_label": "neutral", "rationale": "Prediction about industry consolidation"}
+{"id": "hl_0115", "gold_label": "neutral", "rationale": "Strategy commentary on customer spending"}
+{"id": "hl_0116", "gold_label": "neutral", "rationale": "Commentary on online sales strategy"}
+{"id": "hl_0117", "gold_label": "neutral", "rationale": "Clarification of prior comments"}
+{"id": "hl_0118", "gold_label": "neutral", "rationale": "Prediction about industry consolidation"}
+{"id": "hl_0119", "gold_label": "neutral", "rationale": "Personal racing achievement"}
+{"id": "hl_0120", "gold_label": "positive", "rationale": "Named Barron's Top CEO 2022, recognition"}
+{"id": "hl_0121", "gold_label": "neutral", "rationale": "Charity lunch pricing, minor news"}
+{"id": "hl_0122", "gold_label": "neutral", "rationale": "Twitter exchange with Musk"}
+{"id": "hl_0123", "gold_label": "positive", "rationale": "Boastful about F-150 Lightning vs Cybertruck"}
+{"id": "hl_0124", "gold_label": "positive", "rationale": "Boastful challenge over EV pickup trucks"}
+{"id": "hl_0125", "gold_label": "neutral", "rationale": "Charity lunch auction result"}
+{"id": "hl_0126", "gold_label": "neutral", "rationale": "Product naming trivia"}
+{"id": "hl_0127", "gold_label": "negative", "rationale": "Argo AI folds, autonomous vehicles long way off"}
+{"id": "hl_0128", "gold_label": "positive", "rationale": "In-house EV production for success, vertical integration"}
+{"id": "hl_0129", "gold_label": "neutral", "rationale": "Personal racing announcement"}
+{"id": "hl_0130", "gold_label": "neutral", "rationale": "Personal racing interview"}
+{"id": "hl_0131", "gold_label": "negative", "rationale": "Automaker fell $2 billion short in 2022"}
+{"id": "hl_0132", "gold_label": "negative", "rationale": "CEO frustration builds amid transformation vows"}
+{"id": "hl_0133", "gold_label": "negative", "rationale": "Op-ed says Ford in big trouble, clickbait hit"}
+{"id": "hl_0134", "gold_label": "neutral", "rationale": "Personal car auction, not financial"}
+{"id": "hl_0135", "gold_label": "negative", "rationale": "Identifies key pain points to fix, negative framing"}
+{"id": "hl_0136", "gold_label": "neutral", "rationale": "Personal car auction story"}
+{"id": "hl_0137", "gold_label": "negative", "rationale": "Op-ed calling CEO pay obscene"}
+{"id": "hl_0138", "gold_label": "negative", "rationale": "Warns Tesla price cuts could start EV price war"}
+{"id": "hl_0139", "gold_label": "negative", "rationale": "Metals processing is biggest obstacle"}
+{"id": "hl_0140", "gold_label": "negative", "rationale": "Skeptical questions about EV price cuts"}
+{"id": "hl_0141", "gold_label": "positive", "rationale": "BlueCruise milestone, ambitious vision"}
+{"id": "hl_0142", "gold_label": "negative", "rationale": "Ford losing lot of money in electric cars"}
+{"id": "hl_0143", "gold_label": "negative", "rationale": "Ford losing lot of money in electric cars"}
+{"id": "hl_0144", "gold_label": "negative", "rationale": "Ford losing lot of money in electric cars"}
+{"id": "hl_0145", "gold_label": "negative", "rationale": "Ford losing lot of money in electric cars"}
+{"id": "hl_0146", "gold_label": "positive", "rationale": "Fourfold increase in 2023 EV sales"}
+{"id": "hl_0147", "gold_label": "neutral", "rationale": "Strategy vision for EV supply chain"}
+{"id": "hl_0148", "gold_label": "neutral", "rationale": "Commentary on 48-volt exchange with Tesla"}
+{"id": "hl_0149", "gold_label": "negative", "rationale": "Op-ed calling CEO biggest loser of 2023"}
+{"id": "hl_0150", "gold_label": "negative", "rationale": "Op-ed about CEO and safety recalls"}
+{"id": "hl_0151", "gold_label": "positive", "rationale": "Musk congratulates on 2023 sales, external praise"}
+{"id": "hl_0152", "gold_label": "negative", "rationale": "Rethinking production locations after UAW strike"}
+{"id": "hl_0153", "gold_label": "positive", "rationale": "Takeaways boost confidence in automaker stock"}
+{"id": "hl_0154", "gold_label": "neutral", "rationale": "Strategy commentary on hybrids"}
+{"id": "hl_0155", "gold_label": "neutral", "rationale": "Social media post, personal reflection"}
+{"id": "hl_0156", "gold_label": "neutral", "rationale": "Advocacy commentary on EVs"}
+{"id": "hl_0157", "gold_label": "neutral", "rationale": "Opinion piece with mixed framing"}
+{"id": "hl_0158", "gold_label": "negative", "rationale": "Brand forced to pull back its push"}
+{"id": "hl_0159", "gold_label": "negative", "rationale": "CEO praises Chinese competitor EV over own"}
+{"id": "hl_0160", "gold_label": "positive", "rationale": "Chip shortage won't disrupt truck production, reassurance"}
+{"id": "hl_0161", "gold_label": "positive", "rationale": "Just at beginning of stock move, bullish outlook"}
+{"id": "hl_0162", "gold_label": "neutral", "rationale": "Planned meeting with media leaders"}
+{"id": "hl_0163", "gold_label": "negative", "rationale": "Public accusation of racism, reputational damage"}
+{"id": "hl_0164", "gold_label": "negative", "rationale": "Meeting cancelled amid racism dispute"}
+{"id": "hl_0165", "gold_label": "positive", "rationale": "Stock sale framed as bullish"}
+{"id": "hl_0166", "gold_label": "positive", "rationale": "Strategic growth beyond cars and trucks"}
+{"id": "hl_0167", "gold_label": "positive", "rationale": "Strategic growth beyond cars and trucks"}
+{"id": "hl_0168", "gold_label": "positive", "rationale": "Strategic growth beyond cars and trucks"}
+{"id": "hl_0169", "gold_label": "positive", "rationale": "Strategic growth beyond cars and trucks"}
+{"id": "hl_0170", "gold_label": "neutral", "rationale": "CEO pay disclosure, factual"}
+{"id": "hl_0171", "gold_label": "neutral", "rationale": "CEO pay disclosure"}
+{"id": "hl_0172", "gold_label": "neutral", "rationale": "CEO interview series on sustainability"}
+{"id": "hl_0173", "gold_label": "positive", "rationale": "Keeping EV battery unit in-house worth more"}
+{"id": "hl_0174", "gold_label": "positive", "rationale": "Keeping EV battery unit in-house worth more"}
+{"id": "hl_0175", "gold_label": "positive", "rationale": "Moving to EVs as quickly as possible, commitment"}
+{"id": "hl_0176", "gold_label": "positive", "rationale": "Confirms new electric truck and van, product expansion"}
+{"id": "hl_0177", "gold_label": "positive", "rationale": "Confirms new electric truck and van, product expansion"}
+{"id": "hl_0178", "gold_label": "positive", "rationale": "Named TIME 100 most influential, recognition"}
+{"id": "hl_0179", "gold_label": "neutral", "rationale": "Interview about leading transformation"}
+{"id": "hl_0180", "gold_label": "neutral", "rationale": "Interview about leading transformation"}
+{"id": "hl_0181", "gold_label": "positive", "rationale": "Heads Business Roundtable, prestigious role"}
+{"id": "hl_0182", "gold_label": "positive", "rationale": "First woman to oversee Business Roundtable, honor"}
+{"id": "hl_0183", "gold_label": "positive", "rationale": "Named chair of Business Roundtable, honor"}
+{"id": "hl_0184", "gold_label": "positive", "rationale": "Heads Business Roundtable, influence"}
+{"id": "hl_0185", "gold_label": "positive", "rationale": "First woman to chair Business Roundtable"}
+{"id": "hl_0186", "gold_label": "neutral", "rationale": "Speaker list for summit"}
+{"id": "hl_0187", "gold_label": "positive", "rationale": "Rivian IPO proves GM undervalued"}
+{"id": "hl_0188", "gold_label": "neutral", "rationale": "Summit coverage, CEO plugs EVs"}
+{"id": "hl_0189", "gold_label": "neutral", "rationale": "Personal vehicle trivia"}
+{"id": "hl_0190", "gold_label": "neutral", "rationale": "CEO personal EV waiting list, trivia"}
+{"id": "hl_0191", "gold_label": "neutral", "rationale": "Personal vehicle trivia"}
+{"id": "hl_0192", "gold_label": "neutral", "rationale": "Factual biographical piece"}
+{"id": "hl_0193", "gold_label": "neutral", "rationale": "Factual biographical piece"}
+{"id": "hl_0194", "gold_label": "positive", "rationale": "Receives Deming Cup Award, recognition"}
+{"id": "hl_0195", "gold_label": "positive", "rationale": "Accelerated EV production including Silverado"}
+{"id": "hl_0196", "gold_label": "negative", "rationale": "Implying CEO parodied on sitcom, mocking"}
+{"id": "hl_0197", "gold_label": "positive", "rationale": "Company reports 2021 profit, clear EV future"}
+{"id": "hl_0198", "gold_label": "negative", "rationale": "Op-ed challenging CEO Tesla output claim, hostile"}
+{"id": "hl_0199", "gold_label": "positive", "rationale": "Silverado EV reservations hit 110,000, strong demand"}
+{"id": "hl_0200", "gold_label": "negative", "rationale": "Op-ed says CEO mistakenly let others set narrative"}
+{"id": "hl_0201", "gold_label": "positive", "rationale": "Commencement address, prestigious speaking engagement"}
+{"id": "hl_0202", "gold_label": "neutral", "rationale": "Interview on EVs, inflation, Tesla competition"}
+{"id": "hl_0203", "gold_label": "neutral", "rationale": "Personal lessons story"}
+{"id": "hl_0204", "gold_label": "positive", "rationale": "23 percent pay bump implies compensation approval"}
+{"id": "hl_0205", "gold_label": "positive", "rationale": "Ambitious EV sales leadership claim"}
+{"id": "hl_0206", "gold_label": "neutral", "rationale": "Commencement address, personal lessons"}
+{"id": "hl_0207", "gold_label": "neutral", "rationale": "Personal lessons op-ed"}
+{"id": "hl_0208", "gold_label": "neutral", "rationale": "Factual biographical piece"}
+{"id": "hl_0209", "gold_label": "negative", "rationale": "Op-ed says CEO talks smack while losing to Musk"}
+{"id": "hl_0210", "gold_label": "positive", "rationale": "EVs key to Europe reentry, expansion"}
+{"id": "hl_0211", "gold_label": "positive", "rationale": "EVs key to Europe reentry, expansion"}
+{"id": "hl_0212", "gold_label": "negative", "rationale": "Mocking CEO belief in leading EV revolution"}
+{"id": "hl_0213", "gold_label": "neutral", "rationale": "Personal interview, no directional tilt"}
+{"id": "hl_0214", "gold_label": "positive", "rationale": "New EV reveal with orders coming soon"}
+{"id": "hl_0215", "gold_label": "negative", "rationale": "Op-ed says CEO blew it with generic EV naming"}
+{"id": "hl_0216", "gold_label": "negative", "rationale": "Production issues handled weekly, ongoing problems"}
+{"id": "hl_0217", "gold_label": "negative", "rationale": "Production issues handled weekly, ongoing problems"}
+{"id": "hl_0218", "gold_label": "neutral", "rationale": "Strategy discussion about EVs"}
+{"id": "hl_0219", "gold_label": "neutral", "rationale": "Strategy discussion about EVs"}
+{"id": "hl_0220", "gold_label": "negative", "rationale": "Stocks dip mentioned alongside CEO remarks"}
+{"id": "hl_0221", "gold_label": "negative", "rationale": "Stocks dip mentioned alongside CEO remarks"}
+{"id": "hl_0222", "gold_label": "negative", "rationale": "Stocks dip mentioned alongside CEO remarks"}
+{"id": "hl_0223", "gold_label": "neutral", "rationale": "Discussion of AV law with senators"}
+{"id": "hl_0224", "gold_label": "neutral", "rationale": "Interview on industry and DEI topics"}
+{"id": "hl_0225", "gold_label": "neutral", "rationale": "Interview on industry and DEI topics"}
+{"id": "hl_0226", "gold_label": "neutral", "rationale": "Interview on industry and DEI topics"}
+{"id": "hl_0227", "gold_label": "negative", "rationale": "Covering lost grounds implies catchup, weakness"}
+{"id": "hl_0228", "gold_label": "negative", "rationale": "Scary Driverless Cruise debacle, critical op-ed"}
+{"id": "hl_0229", "gold_label": "negative", "rationale": "Latest Cruise setback, CEO shrugs off"}
+{"id": "hl_0230", "gold_label": "neutral", "rationale": "Promise to relaunch Cruise, skeptical framing"}
+{"id": "hl_0231", "gold_label": "neutral", "rationale": "Conditional EV commitment with caveat"}
+{"id": "hl_0232", "gold_label": "positive", "rationale": "Executing EV ambitions in 2024"}
+{"id": "hl_0233", "gold_label": "neutral", "rationale": "Committed to EV push amid challenges, mixed"}
+{"id": "hl_0234", "gold_label": "neutral", "rationale": "Profile piece on women leaders"}
+{"id": "hl_0235", "gold_label": "negative", "rationale": "EV demand slowdown, not linear progress"}
+{"id": "hl_0236", "gold_label": "neutral", "rationale": "Second transformation framing, mixed"}
+{"id": "hl_0237", "gold_label": "negative", "rationale": "Warns EVs race to the bottom, pessimistic"}
+{"id": "hl_0238", "gold_label": "neutral", "rationale": "Strategy interview on politics, AVs, China"}
+{"id": "hl_0239", "gold_label": "negative", "rationale": "Op-ed accuses CEO of sucking up to Trump, hostile"}

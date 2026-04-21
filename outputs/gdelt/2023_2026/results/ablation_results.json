@@ -1,0 +1,194 @@
+[
+  {
+    "layer_config": "alias",
+    "run_label": "Run A \u2014 Layer 1: alias only",
+    "layers": [
+      "alias"
+    ],
+    "captures": {
+      "GM": {
+        "captured": 163438,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "F": {
+        "captured": 397710,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "STLA": {
+        "captured": 143636,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "BTC": {
+        "captured": 1496376,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "ETH": {
+        "captured": 4510,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "GLD": {
+        "captured": 620205,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "SLV": {
+        "captured": 7371,
+        "total": 2833246,
+        "rejected_l3": 0
+      }
+    },
+    "ic_1h": {
+      "GM": null,
+      "F": null,
+      "STLA": null,
+      "BTC": -0.011384451656542676,
+      "ETH": -0.008331622469614622,
+      "GLD": null,
+      "SLV": null
+    },
+    "granger_p_1h_lag1": {
+      "GM": 0.48724488607555205,
+      "F": 0.5953841585903517,
+      "STLA": 0.5058783184833358,
+      "BTC": 0.9123362723440142,
+      "ETH": 0.0032153561854048546,
+      "GLD": 0.8300589320509494,
+      "SLV": 0.0016196048754249038
+    },
+    "adr008_note": "Layers 2+3 results identical to Layer 1: GDELT corpus has no article text. Full 3-layer ablation deferred to Phase 2 (Benzinga body-rich corpus)."
+  },
+  {
+    "layer_config": "alias,tfidf",
+    "run_label": "Run B \u2014 Layers 1+2: alias + TF-IDF",
+    "layers": [
+      "alias",
+      "tfidf"
+    ],
+    "captures": {
+      "GM": {
+        "captured": 163438,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "F": {
+        "captured": 397710,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "STLA": {
+        "captured": 143636,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "BTC": {
+        "captured": 1496376,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "ETH": {
+        "captured": 4510,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "GLD": {
+        "captured": 620205,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "SLV": {
+        "captured": 7371,
+        "total": 2833246,
+        "rejected_l3": 0
+      }
+    },
+    "ic_1h": {
+      "GM": null,
+      "F": null,
+      "STLA": null,
+      "BTC": -0.011384451656542676,
+      "ETH": -0.008331622469614622,
+      "GLD": null,
+      "SLV": null
+    },
+    "granger_p_1h_lag1": {
+      "GM": 0.48724488607555205,
+      "F": 0.5953841585903517,
+      "STLA": 0.5058783184833358,
+      "BTC": 0.9123362723440142,
+      "ETH": 0.0032153561854048546,
+      "GLD": 0.8300589320509494,
+      "SLV": 0.0016196048754249038
+    },
+    "adr008_note": "Layers 2+3 results identical to Layer 1: GDELT corpus has no article text. Full 3-layer ablation deferred to Phase 2 (Benzinga body-rich corpus)."
+  },
+  {
+    "layer_config": "alias,tfidf,finbert",
+    "run_label": "Run C \u2014 Layers 1+2+3: full hybrid",
+    "layers": [
+      "alias",
+      "tfidf",
+      "finbert"
+    ],
+    "captures": {
+      "GM": {
+        "captured": 163438,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "F": {
+        "captured": 397710,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "STLA": {
+        "captured": 143636,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "BTC": {
+        "captured": 1496376,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "ETH": {
+        "captured": 4510,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "GLD": {
+        "captured": 620205,
+        "total": 2833246,
+        "rejected_l3": 0
+      },
+      "SLV": {
+        "captured": 7371,
+        "total": 2833246,
+        "rejected_l3": 0
+      }
+    },
+    "ic_1h": {
+      "GM": null,
+      "F": null,
+      "STLA": null,
+      "BTC": -0.011384451656542676,
+      "ETH": -0.008331622469614622,
+      "GLD": null,
+      "SLV": null
+    },
+    "granger_p_1h_lag1": {
+      "GM": 0.48724488607555205,
+      "F": 0.5953841585903517,
+      "STLA": 0.5058783184833358,
+      "BTC": 0.9123362723440142,
+      "ETH": 0.0032153561854048546,
+      "GLD": 0.8300589320509494,
+      "SLV": 0.0016196048754249038
+    },
+    "adr008_note": "Layers 2+3 results identical to Layer 1: GDELT corpus has no article text. Full 3-layer ablation deferred to Phase 2 (Benzinga body-rich corpus)."
+  }
+]

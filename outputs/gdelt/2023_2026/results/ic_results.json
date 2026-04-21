@@ -1,0 +1,265 @@
+{
+  "bonferroni_n_tests": 63,
+  "bonferroni_adjusted_alpha": 0.0007936507936507937,
+  "bonferroni_formula": "adjusted_alpha = 0.05 / (n_assets \u00d7 n_intervals \u00d7 n_lags)",
+  "n_assets": 7,
+  "n_intervals": 3,
+  "n_lags": 3,
+  "1h": {
+    "BTC": {
+      "ic": -0.011384451656542676,
+      "ci_low": -0.026939446259860677,
+      "ci_high": 0.004384846539313439,
+      "t_stat": -1.472340177816985,
+      "p_raw": 0.14094785549788671,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 16727,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "ETH": {
+      "ic": -0.008331622469614622,
+      "ci_low": -0.03045555199038088,
+      "ci_high": 0.015097614424773855,
+      "t_stat": -0.6910728028769243,
+      "p_raw": 0.4895431098887882,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 6881,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "F": {
+      "ic": null,
+      "n_obs": 0,
+      "suspicious": false
+    },
+    "GLD": {
+      "ic": null,
+      "n_obs": 0,
+      "suspicious": false
+    },
+    "GM": {
+      "ic": null,
+      "n_obs": 0,
+      "suspicious": false
+    },
+    "SLV": {
+      "ic": null,
+      "n_obs": 0,
+      "suspicious": false
+    },
+    "STLA": {
+      "ic": null,
+      "n_obs": 0,
+      "suspicious": false
+    },
+    "aggregate": {
+      "ic": -0.00985803706307865,
+      "t_stat": -1.0817064903469547,
+      "p_raw": 0.27939401818300913,
+      "n_obs": 23608
+    }
+  },
+  "4h": {
+    "BTC": {
+      "ic": -0.0040287480239805705,
+      "ci_low": -0.036322326907163,
+      "ci_high": 0.027365929569698473,
+      "t_stat": -0.26050147655796707,
+      "p_raw": 0.7944898080450391,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 4182,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "ETH": {
+      "ic": -0.011304653343341393,
+      "ci_low": -0.05755704094282127,
+      "ci_high": 0.03485760859764748,
+      "t_stat": -0.47019748391361815,
+      "p_raw": 0.6382732330797174,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 1731,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "F": {
+      "ic": -0.13388917683308688,
+      "ci_low": -0.25765886630649776,
+      "ci_high": -0.0042741975684907445,
+      "t_stat": -2.026110898526171,
+      "p_raw": 0.04391810623413829,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 230,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "GLD": {
+      "ic": -0.011158849836290237,
+      "ci_low": -0.08750308226025093,
+      "ci_high": 0.05729495979803212,
+      "t_stat": -0.28163663681963175,
+      "p_raw": 0.778313755664206,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 638,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "GM": {
+      "ic": 0.07244570394090942,
+      "ci_low": -0.04435114295140928,
+      "ci_high": 0.19538440736451074,
+      "t_stat": 1.096302432937236,
+      "p_raw": 0.2741030427687503,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 230,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "SLV": {
+      "ic": -0.12487347184368754,
+      "ci_low": -0.23413075375492895,
+      "ci_high": -0.0017609292397471935,
+      "t_stat": -1.9823049110857416,
+      "p_raw": 0.0485356450552263,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 253,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "STLA": {
+      "ic": -0.10346273017024027,
+      "ci_low": -0.219319841301113,
+      "ci_high": 0.016154561165079656,
+      "t_stat": -1.5656752110032617,
+      "p_raw": 0.11881152017798007,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 230,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "aggregate": {
+      "ic": -0.04518170372995963,
+      "t_stat": -0.7843034549955936,
+      "p_raw": 0.4328868690425556,
+      "n_obs": 7494
+    }
+  },
+  "1d": {
+    "BTC": {
+      "ic": 0.029295600297827882,
+      "ci_low": -0.026144551548995462,
+      "ci_high": 0.08796729957824423,
+      "t_stat": 0.996481134647956,
+      "p_raw": 0.319224963214211,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 1158,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "ETH": {
+      "ic": -0.016052289087541093,
+      "ci_low": -0.09729620745241628,
+      "ci_high": 0.06905078058104701,
+      "t_stat": -0.34689290129901146,
+      "p_raw": 0.7288283750810837,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 468,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "F": {
+      "ic": -0.06022353593363445,
+      "ci_low": -0.13516432588694652,
+      "ci_high": 0.017412797444160875,
+      "t_stat": -1.4959215992075927,
+      "p_raw": 0.13518622342744202,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 618,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "GLD": {
+      "ic": 0.05144749224981022,
+      "ci_low": -0.03239900309405476,
+      "ci_high": 0.1312845099954633,
+      "t_stat": 1.277929196425245,
+      "p_raw": 0.20175574470675778,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 618,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "GM": {
+      "ic": -0.048542723951990684,
+      "ci_low": -0.12543140358918942,
+      "ci_high": 0.0352175638147352,
+      "t_stat": -1.2057762487439567,
+      "p_raw": 0.2283667139621217,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 618,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "SLV": {
+      "ic": 0.04196567805740288,
+      "ci_low": -0.15456530665179838,
+      "ci_high": 0.2177633728328862,
+      "t_stat": 0.45392821213674034,
+      "p_raw": 0.6507286429282961,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 118,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "STLA": {
+      "ic": -0.03727408596269548,
+      "ci_low": -0.11891866526873629,
+      "ci_high": 0.04372546177904744,
+      "t_stat": -0.9258690878556602,
+      "p_raw": 0.35487659674704053,
+      "p_corrected": 1.0,
+      "bonferroni_significant": false,
+      "n_obs": 618,
+      "ic_body_only": null,
+      "ic_headline_only": null,
+      "suspicious": false
+    },
+    "aggregate": {
+      "ic": -0.005626266332974389,
+      "t_stat": -0.17801732769946854,
+      "p_raw": 0.8587179241801598,
+      "n_obs": 4216
+    }
+  }
+}
